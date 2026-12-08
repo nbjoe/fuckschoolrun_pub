@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="route_algorithm_lab_title">Algorithm Validation Lab</string>
+    <string name="route_algorithm_lab_summary">Step algorithm simulator, GPS trajectory generator, sensor consistency validation, and test data management. DEBUG internal builds only. Generated data is not injected into the system.</string>
+    <string name="route_algorithm_lab_button">Open Algorithm Validation Lab</string>
+    <string name="route_algorithm_lab_disabled">Algorithm validation module is not enabled in this build.</string>
+    <string name="home_project_repository_title">GitHub repository</string>
+    <string name="home_project_repository_summary">View the source code, releases, and issues.</string>
+    <string name="home_dev_title">Developer options</string>
+    <string name="home_baidu_ak_summary">Set a Baidu Maps AK and copy the signing SHA-1 and package name.</string>
+    <string name="baidu_ak_settings_title">AK settings</string>
+    <string name="baidu_ak_input_label">Baidu Maps AK</string>
+    <string name="baidu_ak_settings_hint">Enter an Android SDK AK registered for the package name and signature below. Leave it blank to use the app default. After saving, force-stop the app and reopen it.</string>
+    <string name="baidu_ak_save">Save</string>
+    <string name="baidu_ak_saved">AK settings saved. Force-stop the app and reopen it to apply.</string>
+    <string name="baidu_ak_read_failed">Could not read the saved AK settings.</string>
+    <string name="baidu_ak_write_failed">Could not save the AK settings. Try again.</string>
+    <string name="baidu_ak_sha1_unavailable">Signing SHA-1 unavailable</string>
+    <string name="baidu_ak_package_label">Package name</string>
+    <string name="baidu_ak_copy_sha1">Copy SHA-1</string>
+    <string name="baidu_ak_copy_package">Copy package name</string>
+    <string name="baidu_ak_copied">Copied to clipboard</string>
+</resources>
