@@ -1,15 +1,22 @@
 package com.acooldog.toolbox;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -78,12 +85,12 @@ public class RouteCreateActivity extends BaseActivity {
     private static final String MARKER_TYPE_KEY = "marker_type";
     private static final String MARKER_TYPE_START = "start";
     private static final String MARKER_TYPE_VERTEX = "vertex";
-    private static final double DEFAULT_ALTITUDE = 55d;
     private static final float DEFAULT_ZOOM_LEVEL = 18f;
     private static final double ROUTE_CLOSED_TOLERANCE = 0.0000001d;
     private static final int DEFAULT_RECORD_INTERVAL_SECONDS = 3;
     private static final int MIN_RECORD_INTERVAL_SECONDS = 1;
     private static final int LOCATION_REFRESH_INTERVAL_MS = 1000;
+    private static final long MAX_LOCATION_AGE_NANOS = 5_000_000_000L;
     private static final int TOOL_MODE_DRAW = 0;
     private static final int TOOL_MODE_EDIT = 1;
     private static final double ROUTE_INSERT_MAX_DISTANCE_METERS = 20d;
@@ -94,6 +101,29 @@ public class RouteCreateActivity extends BaseActivity {
     private LocationClient locationClient;
     private LatLng currentLocation;
     private BDLocation lastLocationFix;
+    private long lastBaiduFixElapsedNanos;
+    private long lastRecordedFixElapsedNanos;
+    private Location latestGpsFix;
+    private LocationManager locationManager;
+    private final LocationListener recordingGpsListener = new LocationListener() {
+        @Override
+        public void onLocationChanged(@NonNull Location location) {
+            latestGpsFix = location;
+        }
+
+        @Override
+        public void onProviderEnabled(@NonNull String provider) {
+        }
+
+        @Override
+        public void onProviderDisabled(@NonNull String provider) {
+            latestGpsFix = null;
+        }
+
+        @Override
+        public void onStatusChanged(String provider, int status, Bundle extras) {
+        }
+    };
     private ExecutorService ioExecutor;
     private InternalAuthStore authStore;
     private String currentCity = "";
@@ -139,7 +169,7 @@ public class RouteCreateActivity extends BaseActivity {
             if (!isRecording) {
                 return;
             }
-            appendRecordedLocation(lastLocationFix);
+            appendRecordedLocation();
             recordHandler.postDelayed(this, recordIntervalSeconds * 1000L);
         }
     };
@@ -186,6 +216,7 @@ public class RouteCreateActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         stopRecordScheduler();
+        stopRecordingGps();
         if (locationClient != null) {
             locationClient.stop();
         }
@@ -246,7 +277,7 @@ public class RouteCreateActivity extends BaseActivity {
                     return;
                 }
                 closeRoutePromptVisible = false;
-                viewModel.addPoint(buildRoutePoint(latLng, DEFAULT_ALTITUDE));
+                viewModel.addPoint(buildRoutePoint(latLng, Double.NaN));
             }
 
             @Override
@@ -488,10 +519,11 @@ public class RouteCreateActivity extends BaseActivity {
         locationClient.registerLocationListener(new BDAbstractLocationListener() {
             @Override
             public void onReceiveLocation(BDLocation bdLocation) {
-                if (bdLocation == null || bdLocation.getLatitude() == 0 || bdLocation.getLongitude() == 0) {
+                if (bdLocation == null || !isUsableBaiduFix(bdLocation)) {
                     return;
                 }
                 lastLocationFix = bdLocation;
+                lastBaiduFixElapsedNanos = SystemClock.elapsedRealtimeNanos();
                 currentLocation = new LatLng(bdLocation.getLatitude(), bdLocation.getLongitude());
                 if (!TextUtils.isEmpty(bdLocation.getCity())) {
                     currentCity = bdLocation.getCity();
@@ -642,18 +674,24 @@ public class RouteCreateActivity extends BaseActivity {
         }
 
         isRecording = true;
-        appendRecordedLocation(lastLocationFix);
+        lastRecordedFixElapsedNanos = 0L;
+        startRecordingGps();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        boolean hasInitialFix = appendRecordedLocation();
         startRecordScheduler();
         updateCreateModeUi();
         GoUtils.DisplayToast(
                 this,
-                getString(lastLocationFix == null ? R.string.route_record_waiting_location : R.string.route_record_started)
+                getString(hasInitialFix ? R.string.route_record_started : R.string.route_record_waiting_location)
         );
     }
 
     private void stopRecording() {
+        appendRecordedLocation();
         isRecording = false;
         stopRecordScheduler();
+        stopRecordingGps();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         updateCreateModeUi();
         if (!viewModel.canSave()) {
             GoUtils.DisplayToast(this, getString(R.string.route_record_need_points));
@@ -675,13 +713,73 @@ public class RouteCreateActivity extends BaseActivity {
                 .show();
     }
 
-    private boolean appendRecordedLocation(@Nullable BDLocation bdLocation) {
-        if (bdLocation == null || bdLocation.getLatitude() == 0 || bdLocation.getLongitude() == 0) {
+    private void startRecordingGps() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        locationManager = getSystemService(LocationManager.class);
+        if (locationManager == null) {
+            return;
+        }
+        try {
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, LOCATION_REFRESH_INTERVAL_MS,
+                    0f, recordingGpsListener, Looper.getMainLooper());
+        } catch (SecurityException | IllegalArgumentException exception) {
+            // The Baidu location client remains available if GNSS cannot start.
+            locationManager = null;
+        }
+    }
+
+    private void stopRecordingGps() {
+        if (locationManager != null) {
+            locationManager.removeUpdates(recordingGpsListener);
+            locationManager = null;
+        }
+        latestGpsFix = null;
+    }
+
+    private boolean appendRecordedLocation() {
+        long now = SystemClock.elapsedRealtimeNanos();
+        Location gpsFix = latestGpsFix;
+        if (gpsFix != null && now - gpsFix.getElapsedRealtimeNanos() <= MAX_LOCATION_AGE_NANOS) {
+            long fixTime = gpsFix.getElapsedRealtimeNanos();
+            if (fixTime <= lastRecordedFixElapsedNanos) {
+                return false;
+            }
+            double longitude = gpsFix.getLongitude();
+            double latitude = gpsFix.getLatitude();
+            double[] bd = MapUtils.wgs2bd09(longitude, latitude);
+            RoutePoint point = new RoutePoint(bd[0], bd[1], longitude, latitude,
+                    gpsFix.hasAltitude() ? gpsFix.getAltitude() : Double.NaN);
+            viewModel.addPoint(point, false);
+            currentLocation = new LatLng(bd[1], bd[0]);
+            if (!hasCenteredOnLocation) {
+                hasCenteredOnLocation = true;
+                baiduMap.animateMapStatus(MapStatusUpdateFactory.newLatLngZoom(currentLocation, DEFAULT_ZOOM_LEVEL));
+            } else {
+                baiduMap.animateMapStatus(MapStatusUpdateFactory.newLatLng(currentLocation));
+            }
+            lastRecordedFixElapsedNanos = fixTime;
+            return true;
+        }
+        if (lastLocationFix == null || lastBaiduFixElapsedNanos <= lastRecordedFixElapsedNanos
+                || now - lastBaiduFixElapsedNanos > MAX_LOCATION_AGE_NANOS) {
             return false;
         }
-        LatLng latLng = new LatLng(bdLocation.getLatitude(), bdLocation.getLongitude());
-        viewModel.addPoint(buildRoutePoint(latLng, sanitizeAltitude(bdLocation)), false);
+        LatLng latLng = new LatLng(lastLocationFix.getLatitude(), lastLocationFix.getLongitude());
+        double altitude = lastLocationFix.hasAltitude() ? lastLocationFix.getAltitude() : Double.NaN;
+        viewModel.addPoint(buildRoutePoint(latLng, altitude), false);
+        lastRecordedFixElapsedNanos = lastBaiduFixElapsedNanos;
         return true;
+    }
+
+    private boolean isUsableBaiduFix(BDLocation fix) {
+        int type = fix.getLocType();
+        return (type == BDLocation.TypeGpsLocation || type == BDLocation.TypeNetWorkLocation
+                || type == BDLocation.TypeOffLineLocation || type == BDLocation.TypeGnssLocation
+                || type == BDLocation.TypeCoarseLocation)
+                && Double.isFinite(fix.getLatitude()) && Math.abs(fix.getLatitude()) <= 90d
+                && Double.isFinite(fix.getLongitude()) && Math.abs(fix.getLongitude()) <= 180d;
     }
 
     private void startRecordScheduler() {
@@ -734,7 +832,7 @@ public class RouteCreateActivity extends BaseActivity {
     }
 
     private void switchToolMode(int newMode) {
-        if (isRecordModeEnabled()) {
+        if (isRecordModeEnabled() && newMode != TOOL_MODE_DRAW) {
             return;
         }
         toolMode = newMode;
@@ -936,14 +1034,6 @@ public class RouteCreateActivity extends BaseActivity {
                 && Math.abs(firstPoint.getBdLatitude() - lastPoint.getBdLatitude()) <= ROUTE_CLOSED_TOLERANCE;
     }
 
-    private double sanitizeAltitude(@NonNull BDLocation bdLocation) {
-        double altitude = bdLocation.getAltitude();
-        if (Double.isNaN(altitude) || Double.isInfinite(altitude)) {
-            return DEFAULT_ALTITUDE;
-        }
-        return altitude;
-    }
-
     @NonNull
     private RoutePoint buildRoutePoint(@NonNull LatLng latLng, double altitude) {
         double[] wgsCoordinates = MapUtils.bd2wgs(latLng.longitude, latLng.latitude);
@@ -968,7 +1058,7 @@ public class RouteCreateActivity extends BaseActivity {
         }
         RouteEditUtils.ProjectionResult projectionResult = RouteEditUtils.projectPointOntoRoute(
                 currentPoints,
-                buildRoutePoint(latLng, DEFAULT_ALTITUDE)
+                buildRoutePoint(latLng, Double.NaN)
         );
         if (!projectionResult.isValid()
                 || projectionResult.getDistanceToRouteMeters() > ROUTE_INSERT_MAX_DISTANCE_METERS) {
@@ -1054,7 +1144,14 @@ public class RouteCreateActivity extends BaseActivity {
             return;
         }
         if (isRecording) {
-            routeHintView.setText(getString(R.string.route_record_hint_active, viewModel.getCurrentPoints().size()));
+            List<RoutePoint> points = viewModel.getCurrentPoints();
+            RoutePoint lastPoint = points.isEmpty() ? null : points.get(points.size() - 1);
+            if (lastPoint != null && lastPoint.hasAltitude()) {
+                routeHintView.setText(getString(R.string.route_record_hint_with_altitude,
+                        points.size(), lastPoint.getAltitude()));
+            } else {
+                routeHintView.setText(getString(R.string.route_record_hint_active, points.size()));
+            }
         } else if (recordModeEnabled) {
             routeHintView.setText(getString(R.string.route_record_hint_idle, recordIntervalSeconds));
         } else if (toolMode == TOOL_MODE_EDIT) {

@@ -20,4 +20,9 @@
     <string name="baidu_ak_copy_sha1">Copy SHA-1</string>
     <string name="baidu_ak_copy_package">Copy package name</string>
     <string name="baidu_ak_copied">Copied to clipboard</string>
+    <string name="setting_route_altitude">Route elevation</string>
+    <string name="setting_route_altitude_enabled">Random elevation error</string>
+    <string name="setting_route_altitude_enabled_summary">Adds an offset during playback and keeps saved elevation samples intact.</string>
+    <string name="setting_route_altitude_range">Maximum error (meters)</string>
+    <string name="setting_route_altitude_range_summary">±%1$s m</string>
 </resources>

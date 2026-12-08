@@ -22,7 +22,9 @@ public final class RoutePointJsonCodec {
         pointJson.put(KEY_BD_LATITUDE, point.getBdLatitude());
         pointJson.put(KEY_WGS_LONGITUDE, point.getWgsLongitude());
         pointJson.put(KEY_WGS_LATITUDE, point.getWgsLatitude());
-        pointJson.put(KEY_ALTITUDE, point.getAltitude());
+        if (point.hasAltitude()) {
+            pointJson.put(KEY_ALTITUDE, point.getAltitude());
+        }
         return pointJson;
     }
 
@@ -31,7 +33,7 @@ public final class RoutePointJsonCodec {
         Double bdLatitude = optDouble(pointJson, KEY_BD_LATITUDE, "bdLat", "latitude", "lat");
         Double wgsLongitude = optDouble(pointJson, KEY_WGS_LONGITUDE, "gpsLongitude", "wgsLng");
         Double wgsLatitude = optDouble(pointJson, KEY_WGS_LATITUDE, "gpsLatitude", "wgsLat");
-        double altitude = pointJson.optDouble(KEY_ALTITUDE, 55d);
+        double altitude = pointJson.optDouble(KEY_ALTITUDE, Double.NaN);
 
         if (bdLongitude == null || bdLatitude == null) {
             if (wgsLongitude == null || wgsLatitude == null) {

@@ -99,43 +99,68 @@ public class RouteSimulationEngineTest {
     }
 
     @Test
-    public void next_offsetsAltitudeAroundConfiguredBaseAndHeightWhenNaturalAltitudeVariationIsEnabled() {
+    public void next_preservesRecordedElevationWhenVariationIsEnabled() {
+        RouteDefinition route = buildElevationRoute(80d, 120d);
+        RouteSimulationEngine baseline = new RouteSimulationEngine(
+                route,
+                new RouteSimulationConfig(RouteSimulationConfig.Mode.SPEED, 5d, 0d, 1, false, 1000L)
+        );
+        RouteSimulationEngine withVariation = new RouteSimulationEngine(
+                route, altitudeVariationConfig(), new SequenceRandom(1d)
+        );
+
+        double firstElevation = baseline.next().getPoint().getAltitude();
+        double firstOffsetElevation = withVariation.next().getPoint().getAltitude();
+        double secondElevation = baseline.next().getPoint().getAltitude();
+        double secondOffsetElevation = withVariation.next().getPoint().getAltitude();
+
+        assertTrue(firstElevation > 80d);
+        assertTrue(secondElevation > firstElevation);
+        assertEquals(0.335d, firstOffsetElevation - firstElevation, 0.0001d);
+        assertTrue(Math.abs(secondOffsetElevation - secondElevation) <= 0.5d);
+    }
+
+    @Test
+    public void next_usesConfiguredFallbackForRouteWithoutElevation() {
+        RouteDefinition route = buildElevationRoute(Double.NaN, Double.NaN);
+        RouteSimulationEngine baseline = new RouteSimulationEngine(
+                route,
+                new RouteSimulationConfig(RouteSimulationConfig.Mode.SPEED, 5d, 0d, 1, false, 1000L)
+        );
+        RouteSimulationEngine withVariation = new RouteSimulationEngine(
+                route, altitudeVariationConfig(), new SequenceRandom(1d)
+        );
+
+        assertEquals(55d, baseline.next().getPoint().getAltitude(), 0.0001d);
+        assertEquals(57.135d, withVariation.next().getPoint().getAltitude(), 0.0001d);
+    }
+
+    @Test
+    public void next_usesAvailableElevationWhenAnAdjacentSampleIsMissing() {
         RouteSimulationEngine engine = new RouteSimulationEngine(
-                buildRoute(),
-                new RouteSimulationConfig(
-                        RouteSimulationConfig.Mode.SPEED,
-                        5.0d,
-                        0.0d,
-                        1,
-                        false,
-                        0.0d,
-                        0.0d,
-                        false,
-                        0.0d,
-                        true,
-                        55.0d,
-                        0.5d,
-                        180d,
-                        1.0d,
-                        1.0d,
-                        1.0d,
-                        1000L
+                buildElevationRoute(Double.NaN, -3d),
+                new RouteSimulationConfig(RouteSimulationConfig.Mode.SPEED, 5d, 0d, 1, false, 1000L)
+        );
+        assertEquals(-3d, engine.next().getPoint().getAltitude(), 0.0001d);
+    }
+
+    private RouteSimulationConfig altitudeVariationConfig() {
+        return new RouteSimulationConfig(
+                RouteSimulationConfig.Mode.SPEED,
+                5d, 0d, 1, false, 0d, 0d, false, 0d,
+                true, 55d, 0.5d, 180d, 1d, 1d, 1d, 1000L
+        );
+    }
+
+    private RouteDefinition buildElevationRoute(double beginAltitude, double endAltitude) {
+        return new RouteDefinition(
+                "route-elevation", "Route Elevation", 0L, 0L,
+                Arrays.asList(
+                        new RoutePoint(0d, 0d, 0d, 0d, beginAltitude),
+                        new RoutePoint(0.001d, 0d, 0.001d, 0d, endAltitude)
                 ),
-                new SequenceRandom(1.0d)
+                null
         );
-        RouteSimulationEngine baselineEngine = new RouteSimulationEngine(
-                buildRoute(),
-                new RouteSimulationConfig(RouteSimulationConfig.Mode.SPEED, 5.0d, 0.0d, 1, false, 1000L)
-        );
-
-        SimulationFrame frame = engine.next();
-        SimulationFrame baselineFrame = baselineEngine.next();
-
-        assertEquals(57.135d, frame.getPoint().getAltitude(), 0.0001d);
-        assertEquals(0.0d, baselineFrame.getPoint().getAltitude(), 0.0001d);
-        assertTrue(frame.getPoint().getAltitude() > baselineFrame.getPoint().getAltitude() + 56.8d);
-        assertTrue(frame.getPoint().getAltitude() < baselineFrame.getPoint().getAltitude() + 57.3d);
-        assertFalse(frame.isFinished());
     }
 
     @Test

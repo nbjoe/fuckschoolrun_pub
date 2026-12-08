@@ -35,7 +35,6 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -47,7 +46,6 @@ import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.view.WindowManager;
@@ -131,11 +129,7 @@ public class RouteRunActivity extends BaseActivity {
     private TextView routeEditHintView;
     private View panelContentLayout;
     private View bottomControlLayout;
-    private Spinner simulationModeSpinner;
-    private View speedControlLayout;
-    private View cadenceControlLayout;
     private EditText speedInput;
-    private EditText cadenceInput;
     private EditText loopInput;
     private CheckBox speedFloatCheckBox;
     private Button toggleButton;
@@ -310,11 +304,7 @@ public class RouteRunActivity extends BaseActivity {
         routeEditHintView = findViewById(R.id.tv_run_route_edit_hint);
         panelContentLayout = findViewById(R.id.layout_run_content);
         bottomControlLayout = findViewById(R.id.layout_run_bottom_control);
-        simulationModeSpinner = findViewById(R.id.spinner_run_mode);
-        speedControlLayout = findViewById(R.id.layout_run_speed_control);
-        cadenceControlLayout = findViewById(R.id.layout_run_cadence_control);
         speedInput = findViewById(R.id.et_run_speed);
-        cadenceInput = findViewById(R.id.et_run_cadence);
         loopInput = findViewById(R.id.et_loop_count);
         speedFloatCheckBox = findViewById(R.id.cb_speed_float);
         privacyMaskPanel = findViewById(R.id.route_privacy_mask_panel);
@@ -338,7 +328,6 @@ public class RouteRunActivity extends BaseActivity {
         routeEditRouteHitSlopPx = Math.round(dp(ROUTE_INSERT_SCREEN_HIT_SLOP_DP));
         completionOverlay = findViewById(R.id.route_completion_overlay);
 
-        setupSimulationModeSpinner();
         setupRouteEditingInteractions();
         restoreSimulationPrefs();
         bindSimulationConfigInputs();
@@ -885,7 +874,7 @@ public class RouteRunActivity extends BaseActivity {
         }
 
         try {
-            RouteSimulationConfig config = buildSimulationConfig(null);
+            RouteSimulationConfig config = buildSimulationConfig();
             boolean resumeCurrentRoute = viewModel.hasResumableSimulationForSelectedRoute();
             prefsStore.setRouteCompletionPending(false);
             completionNoticePending = false;
@@ -962,7 +951,8 @@ public class RouteRunActivity extends BaseActivity {
         Intent serviceIntent = new Intent(this, ServiceGo.class);
         serviceIntent.putExtra(MainActivity.LNG_MSG_ID, firstPoint.getWgsLongitude());
         serviceIntent.putExtra(MainActivity.LAT_MSG_ID, firstPoint.getWgsLatitude());
-        serviceIntent.putExtra(MainActivity.ALT_MSG_ID, firstPoint.getAltitude());
+        serviceIntent.putExtra(MainActivity.ALT_MSG_ID,
+                firstPoint.getAltitudeOr(RouteSimulationConfig.DEFAULT_ALTITUDE_BASE_METERS));
         startForegroundService(serviceIntent);
         if (!bound) {
             bindService(serviceIntent, serviceConnection, BIND_AUTO_CREATE);
@@ -1365,7 +1355,7 @@ public class RouteRunActivity extends BaseActivity {
                 lerp(startPoint.getBdLatitude(), endPoint.getBdLatitude(), clampedRatio),
                 lerp(startPoint.getWgsLongitude(), endPoint.getWgsLongitude(), clampedRatio),
                 lerp(startPoint.getWgsLatitude(), endPoint.getWgsLatitude(), clampedRatio),
-                lerp(startPoint.getAltitude(), endPoint.getAltitude(), clampedRatio)
+                startPoint.interpolateAltitude(endPoint, clampedRatio)
         );
     }
 
@@ -1610,51 +1600,6 @@ public class RouteRunActivity extends BaseActivity {
         return getString(prefixResId) + " " + detail;
     }
 
-    private void setupSimulationModeSpinner() {
-        ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
-                this,
-                R.array.route_mode_options,
-                android.R.layout.simple_spinner_item
-        );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        simulationModeSpinner.setAdapter(adapter);
-        simulationModeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                updateSimulationModeViews(getSelectedSimulationMode());
-                if (!restoringSimulationPrefs) {
-                    persistSimulationPrefs();
-                    applySimulationConfigHotIfPossible();
-                    renderToggleButtonState();
-                }
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-                // No-op.
-            }
-        });
-    }
-
-    private RouteSimulationConfig.Mode getSelectedSimulationMode() {
-        return simulationModeSpinner.getSelectedItemPosition() == 1
-                ? RouteSimulationConfig.Mode.CADENCE
-                : RouteSimulationConfig.Mode.SPEED;
-    }
-
-    private void updateSimulationModeViews(RouteSimulationConfig.Mode mode) {
-        boolean cadenceMode = mode == RouteSimulationConfig.Mode.CADENCE;
-        speedControlLayout.setVisibility(cadenceMode ? View.GONE : View.VISIBLE);
-        cadenceControlLayout.setVisibility(cadenceMode ? View.VISIBLE : View.GONE);
-        realRunLinkButton.setEnabled(!cadenceMode);
-        realRunLinkButton.setAlpha(cadenceMode ? 0.6f : 1.0f);
-        if (cadenceMode && realRunLinkRunning) {
-            stopLinkedSimulationState();
-            viewModel.pauseSimulation();
-            renderToggleButtonState();
-        }
-    }
-
     private void bindSimulationConfigInputs() {
         TextWatcher watcher = new SimpleTextWatcher() {
             @Override
@@ -1663,7 +1608,6 @@ public class RouteRunActivity extends BaseActivity {
             }
         };
         speedInput.addTextChangedListener(watcher);
-        cadenceInput.addTextChangedListener(watcher);
         loopInput.addTextChangedListener(watcher);
         speedFloatCheckBox.setOnCheckedChangeListener((buttonView, isChecked) -> handleSimulationConfigInputChanged());
     }
@@ -1686,7 +1630,7 @@ public class RouteRunActivity extends BaseActivity {
             return;
         }
         try {
-            viewModel.updateSimulationConfig(buildSimulationConfig(null));
+            viewModel.updateSimulationConfig(buildSimulationConfig());
             renderToggleButtonState();
         } catch (IllegalArgumentException ignored) {
             // Ignore transient invalid values while the user is typing.
@@ -1710,30 +1654,19 @@ public class RouteRunActivity extends BaseActivity {
 
     private void restoreSimulationPrefs() {
         restoringSimulationPrefs = true;
-        String routeMode = prefsStore.getRouteMode();
-        simulationModeSpinner.setSelection(
-                SimulationPrefsStore.ROUTE_MODE_CADENCE.equals(routeMode) ? 1 : 0,
-                false
-        );
         speedInput.setText(prefsStore.getRouteSpeed());
-        cadenceInput.setText(prefsStore.getRouteCadence());
         loopInput.setText(prefsStore.getRouteLoopCount());
         speedFloatCheckBox.setChecked(prefsStore.isRouteSpeedFloat());
-        updateSimulationModeViews(getSelectedSimulationMode());
         restoringSimulationPrefs = false;
     }
 
     private void persistSimulationPrefs() {
-        if (prefsStore == null || simulationModeSpinner == null) {
+        if (prefsStore == null || speedInput == null) {
             return;
         }
         RouteDefinition selectedRoute = viewModel.getSelectedRoute().getValue();
         prefsStore.saveRouteConfig(
-                getSelectedSimulationMode() == RouteSimulationConfig.Mode.CADENCE
-                        ? SimulationPrefsStore.ROUTE_MODE_CADENCE
-                        : SimulationPrefsStore.ROUTE_MODE_SPEED,
                 speedInput.getText() == null ? "" : speedInput.getText().toString(),
-                cadenceInput.getText() == null ? "" : cadenceInput.getText().toString(),
                 loopInput.getText() == null ? "" : loopInput.getText().toString(),
                 speedFloatCheckBox.isChecked(),
                 selectedRoute == null ? "" : selectedRoute.getId(),
@@ -1771,15 +1704,9 @@ public class RouteRunActivity extends BaseActivity {
         return value;
     }
 
-    private RouteSimulationConfig buildSimulationConfig(@Nullable RouteSimulationConfig.Mode modeOverride) {
+    private RouteSimulationConfig buildSimulationConfig() {
         try {
-            RouteSimulationConfig.Mode simulationMode = modeOverride == null ? getSelectedSimulationMode() : modeOverride;
-            double speed = simulationMode == RouteSimulationConfig.Mode.SPEED
-                    ? parseSimulationValue(speedInput)
-                    : 0d;
-            double cadence = simulationMode == RouteSimulationConfig.Mode.CADENCE
-                    ? parseSimulationValue(cadenceInput)
-                    : 0d;
+            double speed = parseSimulationValue(speedInput);
             int loopCount = parseLoopCount(loopInput);
             boolean dynamicIntensityEnabled = speedFloatCheckBox.isChecked();
             double intensityVariationRange = dynamicIntensityEnabled
@@ -1829,9 +1756,9 @@ public class RouteRunActivity extends BaseActivity {
                     getString(R.string.route_link_steps_per_meter_invalid)
             );
             return new RouteSimulationConfig(
-                    simulationMode,
+                    RouteSimulationConfig.Mode.SPEED,
                     speed,
-                    cadence,
+                    0d,
                     loopCount,
                     dynamicIntensityEnabled,
                     intensityVariationRange,
@@ -1875,10 +1802,6 @@ public class RouteRunActivity extends BaseActivity {
             GoUtils.DisplayToast(this, "请先停止当前模拟");
             return;
         }
-        if (getSelectedSimulationMode() != RouteSimulationConfig.Mode.SPEED) {
-            GoUtils.DisplayToast(this, getString(R.string.route_link_mode_speed_only));
-            return;
-        }
         RouteDefinition routeDefinition = viewModel.getSelectedRoute().getValue();
         if (routeDefinition == null) {
             GoUtils.DisplayToast(this, "请先选择路线");
@@ -1888,7 +1811,7 @@ public class RouteRunActivity extends BaseActivity {
             return;
         }
         try {
-            RouteSimulationConfig config = buildSimulationConfig(RouteSimulationConfig.Mode.SPEED);
+            RouteSimulationConfig config = buildSimulationConfig();
             double ratioNumerator = config.getLinkRatioNumerator();
             boolean resumeCurrentRoute = viewModel.hasResumableSimulationForSelectedRoute();
             RoutePoint seedPoint = resolveSimulationSeedPoint(routeDefinition, resumeCurrentRoute);
@@ -2452,13 +2375,7 @@ public class RouteRunActivity extends BaseActivity {
     }
 
     private RouteSimulationConfig buildSimulationConfigForDialogInputs() {
-        RouteSimulationConfig.Mode simulationMode = getSelectedSimulationMode();
-        double speed = simulationMode == RouteSimulationConfig.Mode.SPEED
-                ? parseSimulationValue(speedInput)
-                : 0d;
-        double cadence = simulationMode == RouteSimulationConfig.Mode.CADENCE
-                ? parseSimulationValue(cadenceInput)
-                : 0d;
+        double speed = parseSimulationValue(speedInput);
         int loopCount = parseLoopCount(settingsLoopInput);
         boolean dynamicIntensityEnabled = settingsDynamicIntensitySwitch != null && settingsDynamicIntensitySwitch.isChecked();
         boolean naturalPathVariationEnabled = settingsPathVariationSwitch != null && settingsPathVariationSwitch.isChecked();
@@ -2498,9 +2415,9 @@ public class RouteRunActivity extends BaseActivity {
         String ratioNumerator = requireNonEmpty(settingsLinkRatioLeftInput, getString(R.string.route_link_invalid_ratio));
         String stepsPerMeter = requireNonEmpty(settingsStepsPerMeterInput, getString(R.string.route_link_steps_per_meter_invalid));
         return new RouteSimulationConfig(
-                simulationMode,
+                RouteSimulationConfig.Mode.SPEED,
                 speed,
-                cadence,
+                0d,
                 loopCount,
                 dynamicIntensityEnabled,
                 parsePositiveDouble(intensityRange, getString(R.string.route_dynamic_intensity_range_invalid)),
@@ -2582,9 +2499,10 @@ public class RouteRunActivity extends BaseActivity {
         if (entry == null) {
             return;
         }
-        simulationModeSpinner.setSelection("cadence".equalsIgnoreCase(entry.getMode()) ? 1 : 0, false);
-        speedInput.setText(trimDouble(entry.getSpeed()));
-        cadenceInput.setText(trimDouble(entry.getCadence()));
+        // Older cadence profiles may contain a speed of zero.
+        if (Double.isFinite(entry.getSpeed()) && entry.getSpeed() > 0d) {
+            speedInput.setText(trimDouble(entry.getSpeed()));
+        }
         loopInput.setText(String.valueOf(entry.getLoopCount()));
         speedFloatCheckBox.setChecked(entry.isDynamicIntensityEnabled());
         prefsStore.saveRouteIntensityVariationSettings(trimDouble(entry.getIntensityVariationRange()), (float) entry.getIntensityVariationFrequency());
@@ -2602,7 +2520,7 @@ public class RouteRunActivity extends BaseActivity {
             settingsLinkRatioLeftInput.setText(trimDouble(entry.getLinkRatioNumerator()));
         }
         if (settingsLinkRatioRightInput != null) {
-            settingsLinkRatioRightInput.setText(trimDouble(entry.getSpeed()));
+            settingsLinkRatioRightInput.setText(speedInput.getText());
         }
         if (settingsStepsPerMeterInput != null) {
             settingsStepsPerMeterInput.setText(trimDouble(entry.getStepsPerMeter()));
@@ -2642,7 +2560,6 @@ public class RouteRunActivity extends BaseActivity {
             settingsAltitudeProbabilitySeekBar.setProgress(Math.round((float) entry.getAltitudeVariationProbability() * 100f));
             updateAltitudeProbabilityValue(settingsAltitudeProbabilitySeekBar.getProgress());
         }
-        updateSimulationModeViews(getSelectedSimulationMode());
         applySimulationConfigHotIfPossible();
         GoUtils.DisplayToast(this, getString(R.string.route_settings_apply_success));
     }
@@ -2657,11 +2574,7 @@ public class RouteRunActivity extends BaseActivity {
     private void persistSimulationPrefsWithRatio(String ratioNumerator) {
         RouteDefinition selectedRoute = viewModel.getSelectedRoute().getValue();
         prefsStore.saveRouteConfig(
-                getSelectedSimulationMode() == RouteSimulationConfig.Mode.CADENCE
-                        ? SimulationPrefsStore.ROUTE_MODE_CADENCE
-                        : SimulationPrefsStore.ROUTE_MODE_SPEED,
                 speedInput.getText() == null ? "" : speedInput.getText().toString(),
-                cadenceInput.getText() == null ? "" : cadenceInput.getText().toString(),
                 loopInput.getText() == null ? "" : loopInput.getText().toString(),
                 speedFloatCheckBox.isChecked(),
                 selectedRoute == null ? "" : selectedRoute.getId(),

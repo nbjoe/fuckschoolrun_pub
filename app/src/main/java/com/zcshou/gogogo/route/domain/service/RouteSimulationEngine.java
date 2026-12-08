@@ -279,39 +279,28 @@ public final class RouteSimulationEngine {
     }
 
     private RoutePoint applyNaturalAltitudeVariation(RoutePoint basePoint) {
-        if (!config.isNaturalAltitudeVariationEnabled()) {
-            currentAltitudeOffsetMeters = 0d;
-            targetAltitudeOffsetMeters = 0d;
-            return basePoint;
-        }
-
-        double baseAltitude = config.getAltitudeBaseMeters() + (config.getAltitudeVariationHeightCentimeters() / 100d);
+        double fallbackAltitude = config.isNaturalAltitudeVariationEnabled()
+                ? config.getAltitudeBaseMeters() + config.getAltitudeVariationHeightCentimeters() / 100d
+                : RouteSimulationConfig.DEFAULT_ALTITUDE_BASE_METERS;
+        double baseAltitude = basePoint.getAltitudeOr(fallbackAltitude);
         double range = config.getAltitudeVariationRangeMeters();
         double probability = config.getAltitudeVariationProbability();
-        if (range <= 0d || probability <= 0d) {
+        if (config.isNaturalAltitudeVariationEnabled() && range > 0d && probability > 0d) {
+            if (Math.abs(targetAltitudeOffsetMeters - currentAltitudeOffsetMeters) <= ALTITUDE_SETTLE_EPSILON_METERS
+                    || random.nextDouble() < probability) {
+                targetAltitudeOffsetMeters = randomInRange(range);
+            }
+            double smoothing = 0.12d + (probability * 0.55d);
+            currentAltitudeOffsetMeters = clamp(
+                    currentAltitudeOffsetMeters
+                            + (targetAltitudeOffsetMeters - currentAltitudeOffsetMeters) * smoothing,
+                    -range,
+                    range
+            );
+        } else {
             currentAltitudeOffsetMeters = 0d;
             targetAltitudeOffsetMeters = 0d;
-            return new RoutePoint(
-                    basePoint.getBdLongitude(),
-                    basePoint.getBdLatitude(),
-                    basePoint.getWgsLongitude(),
-                    basePoint.getWgsLatitude(),
-                    baseAltitude
-            );
         }
-
-        if (Math.abs(targetAltitudeOffsetMeters - currentAltitudeOffsetMeters) <= ALTITUDE_SETTLE_EPSILON_METERS
-                || random.nextDouble() < probability) {
-            targetAltitudeOffsetMeters = randomInRange(range);
-        }
-        double smoothing = 0.12d + (probability * 0.55d);
-        currentAltitudeOffsetMeters +=
-                (targetAltitudeOffsetMeters - currentAltitudeOffsetMeters) * smoothing;
-        currentAltitudeOffsetMeters = clamp(
-                currentAltitudeOffsetMeters,
-                -range,
-                range
-        );
         return new RoutePoint(
                 basePoint.getBdLongitude(),
                 basePoint.getBdLatitude(),
@@ -326,7 +315,7 @@ public final class RouteSimulationEngine {
         double bdLatitude = lerp(start.getBdLatitude(), end.getBdLatitude(), ratio);
         double wgsLongitude = lerp(start.getWgsLongitude(), end.getWgsLongitude(), ratio);
         double wgsLatitude = lerp(start.getWgsLatitude(), end.getWgsLatitude(), ratio);
-        double altitude = lerp(start.getAltitude(), end.getAltitude(), ratio);
+        double altitude = start.interpolateAltitude(end, ratio);
         return new RoutePoint(bdLongitude, bdLatitude, wgsLongitude, wgsLatitude, altitude);
     }
 

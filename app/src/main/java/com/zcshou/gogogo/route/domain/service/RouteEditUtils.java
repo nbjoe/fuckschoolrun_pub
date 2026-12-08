@@ -300,9 +300,11 @@ public final class RouteEditUtils {
         double wgsLatitude = oneMinusT * oneMinusT * start.getWgsLatitude()
                 + 2d * oneMinusT * t * control.getWgsLatitude()
                 + t * t * end.getWgsLatitude();
-        double altitude = oneMinusT * oneMinusT * start.getAltitude()
-                + 2d * oneMinusT * t * control.getAltitude()
-                + t * t * end.getAltitude();
+        double altitude = start.interpolateAltitude(control, t);
+        double endAltitude = control.interpolateAltitude(end, t);
+        if (Double.isFinite(endAltitude)) {
+            altitude = Double.isFinite(altitude) ? lerp(altitude, endAltitude, t) : endAltitude;
+        }
         return new RoutePoint(bdLongitude, bdLatitude, wgsLongitude, wgsLatitude, altitude);
     }
 
@@ -313,7 +315,7 @@ public final class RouteEditUtils {
                 lerp(start.getBdLatitude(), end.getBdLatitude(), clampedRatio),
                 lerp(start.getWgsLongitude(), end.getWgsLongitude(), clampedRatio),
                 lerp(start.getWgsLatitude(), end.getWgsLatitude(), clampedRatio),
-                lerp(start.getAltitude(), end.getAltitude(), clampedRatio)
+                start.interpolateAltitude(end, clampedRatio)
         );
     }
 

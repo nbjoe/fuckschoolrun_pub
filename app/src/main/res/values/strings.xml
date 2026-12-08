@@ -2,7 +2,7 @@
     <string name="app_name">牢大肘击校园跑</string>
     <string name="app_settings">设置</string>
     <string name="app_history">历史记录</string>
-    <string name="app_author">Acooldog</string>
+    <string name="app_author">nbjoe</string>
     <string name="app_email">https://github.com/Acooldog/fuckschoolrun</string>
     <string name="app_statement">免责声明：本软件仅供合法合规的开发、调试与学习使用。</string>
     <string name="app_service_tips">牢大肘击校园跑服务正在运行中</string>
@@ -223,10 +223,10 @@
     <string name="home_title">牢大肘击校园跑</string>
     <string name="home_subtitle">位置模拟、路线绘制、NFC NDEF 工具集中入口</string>
     <string name="home_route_run">路线模拟</string>
-    <string name="home_route_run_summary">选择路线文件后按所选速度或步频模拟移动。</string>
+    <string name="home_route_run_summary">选择本地路线，设置速度后开始模拟。</string>
     <string name="home_route_create">绘制路线</string>
-    <string name="home_route_create_summary">打开地图点选路径，并保存为可复用路线。</string>
-    <string name="home_settings_summary">调整速度、随机偏移、日志和项目链接。</string>
+    <string name="home_route_create_summary">点选地图绘制路径，或录制移动路线与海拔。</string>
+    <string name="home_settings_summary">调整随机偏移、海拔误差和日志，查看项目信息。</string>
     <string name="home_dev_title">开发者选项</string>
     <string name="home_dev_summary">跳转系统开发者选项，配置模拟位置应用。</string>
     <string name="home_baidu_ak_summary">设置百度地图 AK，复制签名 SHA-1 和包名。</string>
@@ -271,7 +271,6 @@
     <string name="setting_license_protocol_link">https://www.gnu.org/licenses/gpl-3.0.html</string>
     <string name="setting_user_agreement">用户协议</string>
     <string name="setting_disclaimer">免责声明</string>
-    <string name="setting_bilibili_link">Bilibili 主页</string>
     <string name="setting_reference_link">参考的链接</string>
     <string name="setting_reference_link_summary">https://github.com/DuckXiu/GoGoGo</string>
     <string name="setting_project_link">项目链接</string>
@@ -325,4 +324,9 @@
     <string name="route_floating_window_pause">暂停</string>
     <string name="route_floating_window_resume">继续</string>
     <string name="route_floating_window_title">路线模拟中</string>
+    <string name="setting_route_altitude">路线海拔</string>
+    <string name="setting_route_altitude_enabled">海拔随机误差</string>
+    <string name="setting_route_altitude_enabled_summary">回放时在路线海拔上叠加误差，保存的海拔保持原值。</string>
+    <string name="setting_route_altitude_range">最大误差（米）</string>
+    <string name="setting_route_altitude_range_summary">±%1$s 米</string>
 </resources>

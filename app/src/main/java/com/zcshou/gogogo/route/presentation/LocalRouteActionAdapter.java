@@ -92,20 +92,9 @@ public final class LocalRouteActionAdapter extends BaseAdapter {
     }
 
     private String buildMeta(RouteDefinition routeDefinition) {
-        String shareTag;
-        if (routeDefinition.shouldMaskMapForSimulation()) {
-            shareTag = "[隐私路线] ";
-        } else if (routeDefinition.isDownloadedFromShared()) {
-            shareTag = "[共享下载] ";
-        } else if (routeDefinition.isSharedRoute()) {
-            shareTag = "[已共享] ";
-        } else {
-            shareTag = "[本地路线] ";
-        }
         return String.format(
                 Locale.getDefault(),
-                "%s%d 点 · %s",
-                shareTag,
+                "%d 点 · %s",
                 routeDefinition.getPoints().size(),
                 GoUtils.timeStamp2Date(Long.toString(routeDefinition.getUpdatedAt() / 1000L))
         );

@@ -11,7 +11,7 @@
 输出文件：
 
 ```text
-app\build\outputs\apk\debug\SchoolRun_v0.2_arm64-v8a_public_debug.apk
+app\build\outputs\apk\debug\SchoolRun_v1.0_pub_arm64-v8a_public_debug.apk
 ```
 
 如果只想先检查 Java 是否能正常编译：
@@ -31,7 +31,7 @@ app\build\outputs\apk\debug\SchoolRun_v0.2_arm64-v8a_public_debug.apk
 输出文件：
 
 ```text
-app\build\outputs\apk\release\SchoolRun_v0.2_arm64-v8a_public_release.apk
+app\build\outputs\apk\release\SchoolRun_v1.0_pub_arm64-v8a_public_release.apk
 ```
 
 公开版是默认构建，APK 中的百度地图 AK 和共享后端地址为空。用户通过「我的 → AK设置」配置自己的 AK。
@@ -60,8 +60,8 @@ defaultConfig {
     applicationId "io.github.nbjoe.schoolrun"
     minSdkVersion 28
     targetSdkVersion 36
-    versionCode 2
-    versionName 'v0.2'
+    versionCode 3
+    versionName (privateBuild ? releaseVersion : releaseVersion + '_pub')
 }
 ```
 
@@ -69,17 +69,12 @@ defaultConfig {
 
 - `versionName` 是用户看到的版本号，比如 `v1.0.0`
 - `versionCode` 是 Android 内部版本号，发新版时通常要递增
-- APK 文件名也会跟着 `versionName` 变化，因为输出命名里用了 `defaultConfig.versionName`
+- 修改 `releaseVersion` 更新两套发行版的数字版本。v1.0 的私用版显示 `v1.0`，公开版显示 `v1.0_pub`，两套的 `versionCode` 都是 3。APK 文件名包含对应的 `versionName`。
 - 当前支持范围为 Android 9 / API 28 到 Android 16 / API 36；`compileSdk` 和 `targetSdkVersion` 对齐 API 36
 - 本地构建环境需要安装 `platforms;android-36` 和 `build-tools;36.1.0`，Gradle Wrapper 使用 8.13，Android Gradle Plugin 使用 8.13.2
-- Android 16 包体校验可执行 `zipalign -c -P 16 -v 4 app\build\outputs\apk\debug\SchoolRun_v0.2_arm64-v8a_public_debug.apk`
+- Android 16 包体校验可执行 `zipalign -c -P 16 -v 4 app\build\outputs\apk\debug\SchoolRun_v1.0_pub_arm64-v8a_public_debug.apk`
 
-例如你要发布 `v1.0.1`，可以改成：
-
-```groovy
-versionCode 10001
-versionName 'v1.0.1'
-```
+例如发布 `v1.0.1` 时，把 `releaseVersion` 改成 `v1.0.1`，把 `versionCode` 递增。
 
 改完后建议重新执行：
 
