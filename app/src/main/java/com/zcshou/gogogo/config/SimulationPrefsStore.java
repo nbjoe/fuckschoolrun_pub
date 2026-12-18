@@ -30,7 +30,6 @@ public final class SimulationPrefsStore {
     private static final String KEY_ROUTE_SPEED_FLOAT = "route_speed_float";
     private static final String KEY_ROUTE_LAST_ID = "route_last_id";
     private static final String KEY_ROUTE_LINK_RATIO_NUMERATOR = "route_link_ratio_numerator";
-    private static final String KEY_ROUTE_STEPS_PER_METER = "route_steps_per_meter";
     private static final String KEY_ROUTE_REMINDER_TONE_URI = "route_reminder_tone_uri";
     private static final String KEY_ROUTE_REMINDER_TONE_TITLE = "route_reminder_tone_title";
     private static final String KEY_ROUTE_INTENSITY_RANGE = "route_intensity_range";
@@ -130,10 +129,6 @@ public final class SimulationPrefsStore {
         return preferences.getString(KEY_ROUTE_REMINDER_TONE_TITLE, "");
     }
 
-    public String getRouteStepsPerMeter() {
-        return preferences.getString(KEY_ROUTE_STEPS_PER_METER, "1");
-    }
-
     public String getLastRouteId() {
         return preferences.getString(KEY_ROUTE_LAST_ID, "");
     }
@@ -227,14 +222,6 @@ public final class SimulationPrefsStore {
                 .apply();
     }
 
-    public void setRouteAltitudeVariationEnabled(boolean enabled) {
-        preferences.edit().putBoolean(KEY_ROUTE_ALTITUDE_VARIATION_ENABLED, enabled).apply();
-    }
-
-    public void setRouteAltitudeVariationRange(String range) {
-        preferences.edit().putString(KEY_ROUTE_ALTITUDE_VARIATION_RANGE, range).apply();
-    }
-
     public void saveRouteAltitudeVariationSettings(
             boolean enabled,
             String baseMeters,
@@ -248,12 +235,6 @@ public final class SimulationPrefsStore {
                 .putString(KEY_ROUTE_ALTITUDE_VARIATION_RANGE, normalize(range, "0.6"))
                 .putString(KEY_ROUTE_ALTITUDE_VARIATION_HEIGHT_CM, normalize(heightCm, "170"))
                 .putFloat(KEY_ROUTE_ALTITUDE_VARIATION_PROBABILITY, clampFrequency(probability))
-                .apply();
-    }
-
-    public void saveRouteStepsPerMeter(String stepsPerMeter) {
-        preferences.edit()
-                .putString(KEY_ROUTE_STEPS_PER_METER, normalize(stepsPerMeter, "1"))
                 .apply();
     }
 

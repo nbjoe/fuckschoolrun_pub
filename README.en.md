@@ -22,7 +22,7 @@ Place search and online sharing require a separately configured backend.
 
 - Map drawing, movement recording with elevation, and local route import and export
 - Speed-based route playback with elevation and configurable elevation error; remembers speed, loop count and recent route
-- NFC read, simulate, share and download with remembered values
+- NFC tools are untested. Treat them as unavailable.
 - Backend admin panel for shared content management
 - An entry in the My tab to open the GitHub repository for source code, releases, and issues
 

@@ -165,4 +165,6 @@
     <color name="black_semi_transparent">#B2000000</color>
     <color name="saffron">#F4B63E</color>
     <color name="eggplant">#663D4E</color>
+    <color name="guide_warning_background">#FFF3E0</color>
+    <color name="guide_warning_title">#88440C</color>
 </resources>

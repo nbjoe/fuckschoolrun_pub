@@ -90,7 +90,6 @@ import com.acooldog.toolbox.route.presentation.RouteRunViewModel;
 import com.acooldog.toolbox.share.domain.model.SharedNfcEntry;
 import com.acooldog.toolbox.share.domain.model.SharedRoutePayload;
 import com.acooldog.toolbox.share.domain.model.SharedRouteSummary;
-import com.acooldog.toolbox.share.domain.model.SharedSimulationConfigEntry;
 import com.acooldog.toolbox.share.presentation.ShareModule;
 import com.acooldog.toolbox.service.ServiceGo;
 import com.acooldog.toolbox.utils.GoUtils;
@@ -171,8 +170,6 @@ public class RouteRunActivity extends BaseActivity {
     private TextView settingsReminderToneView;
     private EditText settingsLinkRatioLeftInput;
     private EditText settingsLinkRatioRightInput;
-    private EditText settingsStepsPerMeterInput;
-    private EditText settingsLoopInput;
     private SeekBar settingsSatelliteSeekBar;
     private TextView settingsSatelliteValueView;
     private RadioGroup settingsSignalQualityGroup;
@@ -1751,10 +1748,6 @@ public class RouteRunActivity extends BaseActivity {
                     prefsStore.getRouteLinkRatioNumerator(),
                     getString(R.string.route_link_invalid_ratio)
             );
-            double stepsPerMeter = parsePositiveDouble(
-                    prefsStore.getRouteStepsPerMeter(),
-                    getString(R.string.route_link_steps_per_meter_invalid)
-            );
             return new RouteSimulationConfig(
                     RouteSimulationConfig.Mode.SPEED,
                     speed,
@@ -1771,7 +1764,7 @@ public class RouteRunActivity extends BaseActivity {
                     altitudeVariationHeightCentimeters,
                     altitudeVariationProbability,
                     linkRatioNumerator,
-                    stepsPerMeter,
+                    RouteSimulationConfig.DEFAULT_STEPS_PER_METER,
                     1000L
             );
         } catch (IllegalArgumentException exception) {
@@ -1913,13 +1906,9 @@ public class RouteRunActivity extends BaseActivity {
         if (!realRunLinkRunning || steps <= 0) {
             return;
         }
-        double stepsPerMeter = parsePositiveDouble(
-                prefsStore.getRouteStepsPerMeter(),
-                getString(R.string.route_link_steps_per_meter_invalid)
-        );
-        pendingLinkedDistanceMeters += steps / stepsPerMeter;
+        pendingLinkedDistanceMeters += steps / RouteSimulationConfig.DEFAULT_STEPS_PER_METER;
         XLog.d("RouteRunActivity: linked sensor steps=" + steps
-                + ", stepsPerMeter=" + stepsPerMeter
+                + ", stepsPerMeter=" + RouteSimulationConfig.DEFAULT_STEPS_PER_METER
                 + ", accumulatedDistance=" + pendingLinkedDistanceMeters);
         while (pendingLinkedDistanceMeters >= 0d && realRunLinkRunning) {
             double thresholdMeters = resolveLinkedActualDistanceMeters(parsePositiveDouble(
@@ -1968,8 +1957,6 @@ public class RouteRunActivity extends BaseActivity {
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_route_simulation_settings, null);
         settingsLinkRatioLeftInput = dialogView.findViewById(R.id.et_dialog_link_ratio_left);
         settingsLinkRatioRightInput = dialogView.findViewById(R.id.et_dialog_link_ratio_right);
-        settingsStepsPerMeterInput = dialogView.findViewById(R.id.et_dialog_steps_per_meter);
-        settingsLoopInput = dialogView.findViewById(R.id.et_dialog_loop_count);
         settingsSatelliteSeekBar = dialogView.findViewById(R.id.seek_dialog_satellite);
         settingsSatelliteValueView = dialogView.findViewById(R.id.tv_dialog_satellite_value);
         settingsSignalQualityGroup = dialogView.findViewById(R.id.rg_dialog_signal_quality);
@@ -1998,8 +1985,6 @@ public class RouteRunActivity extends BaseActivity {
         settingsFloatingWindowPreview = dialogView.findViewById(R.id.view_dialog_floating_window_preview);
         settingsReminderToneView = dialogView.findViewById(R.id.tv_dialog_ringtone);
         Button pickRingtoneButton = dialogView.findViewById(R.id.btn_dialog_pick_ringtone);
-        Button uploadSettingsButton = dialogView.findViewById(R.id.btn_dialog_upload_settings);
-        Button downloadSettingsButton = dialogView.findViewById(R.id.btn_dialog_download_settings);
         View dynamicIntensityContent = dialogView.findViewById(R.id.layout_dialog_dynamic_intensity_content);
         View pathVariationContent = dialogView.findViewById(R.id.layout_dialog_path_variation_content);
         View altitudeVariationContent = dialogView.findViewById(R.id.layout_dialog_altitude_variation_content);
@@ -2007,8 +1992,6 @@ public class RouteRunActivity extends BaseActivity {
 
         settingsLinkRatioLeftInput.setText(prefsStore.getRouteLinkRatioNumerator());
         settingsLinkRatioRightInput.setText(speedInput.getText() == null ? "" : speedInput.getText().toString().trim());
-        settingsStepsPerMeterInput.setText(prefsStore.getRouteStepsPerMeter());
-        settingsLoopInput.setText(loopInput.getText() == null ? "" : loopInput.getText().toString().trim());
         settingsSatelliteSeekBar.setProgress(prefsStore.getNmeaSatelliteCount() - 1);
         updateSatelliteValue(settingsSatelliteSeekBar.getProgress());
         settingsSignalQualityGroup.check(signalQualityToButtonId(prefsStore.getNmeaSignalQuality()));
@@ -2039,8 +2022,6 @@ public class RouteRunActivity extends BaseActivity {
         updateFloatingWindowPreview();
         settingsReminderToneView.setText(resolveReminderToneTitle());
         pickRingtoneButton.setOnClickListener(v -> showReminderTonePickerDialog());
-        uploadSettingsButton.setOnClickListener(v -> promptUploadSimulationSettings());
-        downloadSettingsButton.setOnClickListener(v -> loadSharedSimulationSettings());
         settingsSatelliteSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -2187,8 +2168,6 @@ public class RouteRunActivity extends BaseActivity {
             simulationSettingsDialog = null;
             settingsLinkRatioLeftInput = null;
             settingsLinkRatioRightInput = null;
-            settingsStepsPerMeterInput = null;
-            settingsLoopInput = null;
             settingsSatelliteSeekBar = null;
             settingsSatelliteValueView = null;
             settingsSignalQualityGroup = null;
@@ -2223,10 +2202,7 @@ public class RouteRunActivity extends BaseActivity {
     private void saveSimulationSettings() {
         try {
             String ratioNumerator = requireNonEmpty(settingsLinkRatioLeftInput, getString(R.string.route_link_invalid_ratio));
-            String stepsPerMeter = requireNonEmpty(settingsStepsPerMeterInput, getString(R.string.route_link_steps_per_meter_invalid));
             parsePositiveDouble(ratioNumerator, getString(R.string.route_link_invalid_ratio));
-            parsePositiveDouble(stepsPerMeter, getString(R.string.route_link_steps_per_meter_invalid));
-            int loopCount = parseLoopCount(settingsLoopInput);
             boolean dynamicIntensityEnabled = settingsDynamicIntensitySwitch != null
                     && settingsDynamicIntensitySwitch.isChecked();
             boolean naturalPathVariationEnabled = settingsPathVariationSwitch != null
@@ -2289,9 +2265,7 @@ public class RouteRunActivity extends BaseActivity {
                 throw new IllegalArgumentException(getString(R.string.route_floating_window_permission_required));
             }
 
-            loopInput.setText(String.valueOf(loopCount));
             speedFloatCheckBox.setChecked(dynamicIntensityEnabled);
-            prefsStore.saveRouteStepsPerMeter(stepsPerMeter);
             prefsStore.saveRouteIntensityVariationSettings(intensityRange, intensityFrequency);
             prefsStore.saveRoutePathVariationSettings(naturalPathVariationEnabled, pathVariationAmplitude);
             prefsStore.saveRouteAltitudeVariationSettings(
@@ -2325,250 +2299,6 @@ public class RouteRunActivity extends BaseActivity {
         } catch (IllegalArgumentException exception) {
             GoUtils.DisplayToast(this, exception.getMessage());
         }
-    }
-
-    private void promptUploadSimulationSettings() {
-        EditText nameInput = new EditText(this);
-        nameInput.setHint(R.string.route_settings_upload_hint);
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.route_settings_upload_title)
-                .setView(nameInput)
-                .setPositiveButton(R.string.route_settings_upload_button, null)
-                .setNegativeButton(R.string.route_link_settings_cancel, null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String name = nameInput.getText() == null ? "" : nameInput.getText().toString().trim();
-            if (TextUtils.isEmpty(name)) {
-                GoUtils.DisplayToast(this, getString(R.string.route_settings_upload_hint));
-                return;
-            }
-            dialog.dismiss();
-            uploadSimulationSettings(name);
-        }));
-        dialog.show();
-    }
-
-    private void uploadSimulationSettings(String name) {
-        if (!GoUtils.isNetworkAvailable(this)) {
-            GoUtils.DisplayToast(this, getString(R.string.app_error_network));
-            return;
-        }
-        try {
-            RouteSimulationConfig config = buildSimulationConfigForDialogInputs();
-            String token = new InternalAuthStore(getApplicationContext()).getToken();
-            ioExecutor.execute(() -> {
-                try {
-                    ShareModule.from(getApplicationContext())
-                            .shareApiClient()
-                            .uploadSharedSimulationConfig(name, config, token);
-                    runOnUiThread(() -> GoUtils.DisplayToast(this, getString(R.string.route_settings_upload_success)));
-                } catch (Exception exception) {
-                    runOnUiThread(() -> GoUtils.DisplayToast(
-                            this,
-                            buildDetailedToast(R.string.route_settings_upload_failed, exception)
-                    ));
-                }
-            });
-        } catch (IllegalArgumentException exception) {
-            GoUtils.DisplayToast(this, exception.getMessage());
-        }
-    }
-
-    private RouteSimulationConfig buildSimulationConfigForDialogInputs() {
-        double speed = parseSimulationValue(speedInput);
-        int loopCount = parseLoopCount(settingsLoopInput);
-        boolean dynamicIntensityEnabled = settingsDynamicIntensitySwitch != null && settingsDynamicIntensitySwitch.isChecked();
-        boolean naturalPathVariationEnabled = settingsPathVariationSwitch != null && settingsPathVariationSwitch.isChecked();
-        boolean naturalAltitudeVariationEnabled = settingsAltitudeVariationSwitch != null
-                && settingsAltitudeVariationSwitch.isChecked();
-        String intensityRange = resolveNumericSetting(
-                settingsIntensityRangeInput,
-                prefsStore.getRouteIntensityVariationRange(),
-                getString(R.string.route_dynamic_intensity_range_invalid)
-        );
-        String pathVariationAmplitude = resolveNumericSetting(
-                settingsPathVariationInput,
-                prefsStore.getRoutePathVariationAmplitude(),
-                getString(R.string.route_path_variation_invalid)
-        );
-        String altitudeBase = resolveNonNegativeSetting(
-                settingsAltitudeBaseInput,
-                prefsStore.getRouteAltitudeBaseMeters(),
-                getString(R.string.route_altitude_base_invalid)
-        );
-        String altitudeVariationRange = resolveNonNegativeSetting(
-                settingsAltitudeVariationRangeInput,
-                prefsStore.getRouteAltitudeVariationRange(),
-                getString(R.string.route_altitude_variation_range_invalid)
-        );
-        String altitudeHeight = resolveNonNegativeSetting(
-                settingsAltitudeHeightInput,
-                prefsStore.getRouteAltitudeVariationHeightCm(),
-                getString(R.string.route_altitude_variation_height_invalid)
-        );
-        float intensityFrequency = settingsIntensityFrequencySeekBar == null
-                ? prefsStore.getRouteIntensityVariationFrequency()
-                : settingsIntensityFrequencySeekBar.getProgress() / 100f;
-        float altitudeVariationProbability = settingsAltitudeProbabilitySeekBar == null
-                ? prefsStore.getRouteAltitudeVariationProbability()
-                : settingsAltitudeProbabilitySeekBar.getProgress() / 100f;
-        String ratioNumerator = requireNonEmpty(settingsLinkRatioLeftInput, getString(R.string.route_link_invalid_ratio));
-        String stepsPerMeter = requireNonEmpty(settingsStepsPerMeterInput, getString(R.string.route_link_steps_per_meter_invalid));
-        return new RouteSimulationConfig(
-                RouteSimulationConfig.Mode.SPEED,
-                speed,
-                0d,
-                loopCount,
-                dynamicIntensityEnabled,
-                parsePositiveDouble(intensityRange, getString(R.string.route_dynamic_intensity_range_invalid)),
-                intensityFrequency,
-                naturalPathVariationEnabled,
-                parsePositiveDouble(pathVariationAmplitude, getString(R.string.route_path_variation_invalid)),
-                naturalAltitudeVariationEnabled,
-                parseNonNegativeDouble(altitudeBase, getString(R.string.route_altitude_base_invalid)),
-                parseNonNegativeDouble(altitudeVariationRange, getString(R.string.route_altitude_variation_range_invalid)),
-                parseNonNegativeDouble(altitudeHeight, getString(R.string.route_altitude_variation_height_invalid)),
-                altitudeVariationProbability,
-                parsePositiveDouble(ratioNumerator, getString(R.string.route_link_invalid_ratio)),
-                parsePositiveDouble(stepsPerMeter, getString(R.string.route_link_steps_per_meter_invalid)),
-                1000L
-        );
-    }
-
-    private void loadSharedSimulationSettings() {
-        if (!GoUtils.isNetworkAvailable(this)) {
-            GoUtils.DisplayToast(this, getString(R.string.app_error_network));
-            return;
-        }
-        GoUtils.DisplayToast(this, getString(R.string.route_settings_download_loading));
-        ioExecutor.execute(() -> {
-            try {
-                List<SharedSimulationConfigEntry> items = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .getSharedSimulationConfigs("");
-                runOnUiThread(() -> showSharedSimulationConfigPicker(items));
-            } catch (Exception exception) {
-                runOnUiThread(() -> GoUtils.DisplayToast(
-                        this,
-                        buildDetailedToast(R.string.route_settings_download_failed, exception)
-                ));
-            }
-        });
-    }
-
-    private void showSharedSimulationConfigPicker(List<SharedSimulationConfigEntry> entries) {
-        if (entries == null || entries.isEmpty()) {
-            GoUtils.DisplayToast(this, getString(R.string.route_settings_download_empty));
-            return;
-        }
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_searchable_picker, null);
-        EditText searchInput = dialogView.findViewById(R.id.searchable_picker_input);
-        ListView listView = dialogView.findViewById(R.id.searchable_picker_list);
-        LinearLayout letterRail = dialogView.findViewById(R.id.searchable_picker_letter_rail);
-        List<SearchableSimulationConfigItem> allItems = buildSimulationConfigItems(entries);
-        List<SearchableSimulationConfigItem> filteredItems = new ArrayList<>(allItems);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
-        fillSimulationConfigAdapter(adapter, filteredItems);
-        listView.setAdapter(adapter);
-        updatePickerLetterRail(letterRail, listView, filteredItems);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.route_settings_download_title)
-                .setView(dialogView)
-                .setNegativeButton(R.string.route_link_settings_cancel, null)
-                .create();
-        dialog.setOnShowListener(ignored -> resizeDialogWindow(dialog, 0.82f, 0.70f));
-        listView.setOnItemClickListener((parent, view, position, id) -> {
-            if (filteredItems.isEmpty()) {
-                return;
-            }
-            dialog.dismiss();
-            applySharedSimulationConfig(filteredItems.get(position).entry);
-        });
-        searchInput.addTextChangedListener(new SimpleTextWatcher() {
-            @Override
-            public void afterTextChanged(Editable editable) {
-                filterSimulationConfigItems(editable == null ? "" : editable.toString(), allItems, filteredItems, adapter);
-                updatePickerLetterRail(letterRail, listView, filteredItems);
-            }
-        });
-        dialog.show();
-    }
-
-    private void applySharedSimulationConfig(SharedSimulationConfigEntry entry) {
-        if (entry == null) {
-            return;
-        }
-        // Older cadence profiles may contain a speed of zero.
-        if (Double.isFinite(entry.getSpeed()) && entry.getSpeed() > 0d) {
-            speedInput.setText(trimDouble(entry.getSpeed()));
-        }
-        loopInput.setText(String.valueOf(entry.getLoopCount()));
-        speedFloatCheckBox.setChecked(entry.isDynamicIntensityEnabled());
-        prefsStore.saveRouteIntensityVariationSettings(trimDouble(entry.getIntensityVariationRange()), (float) entry.getIntensityVariationFrequency());
-        prefsStore.saveRoutePathVariationSettings(entry.isNaturalPathVariationEnabled(), trimDouble(entry.getPathVariationAmplitude()));
-        prefsStore.saveRouteAltitudeVariationSettings(
-                entry.isNaturalAltitudeVariationEnabled(),
-                trimDouble(entry.getAltitudeBaseMeters()),
-                trimDouble(entry.getAltitudeVariationRange()),
-                trimDouble(entry.getAltitudeVariationHeightCentimeters()),
-                (float) entry.getAltitudeVariationProbability()
-        );
-        prefsStore.saveRouteStepsPerMeter(trimDouble(entry.getStepsPerMeter()));
-        persistSimulationPrefsWithRatio(trimDouble(entry.getLinkRatioNumerator()));
-        if (settingsLinkRatioLeftInput != null) {
-            settingsLinkRatioLeftInput.setText(trimDouble(entry.getLinkRatioNumerator()));
-        }
-        if (settingsLinkRatioRightInput != null) {
-            settingsLinkRatioRightInput.setText(speedInput.getText());
-        }
-        if (settingsStepsPerMeterInput != null) {
-            settingsStepsPerMeterInput.setText(trimDouble(entry.getStepsPerMeter()));
-        }
-        if (settingsLoopInput != null) {
-            settingsLoopInput.setText(String.valueOf(entry.getLoopCount()));
-        }
-        if (settingsDynamicIntensitySwitch != null) {
-            settingsDynamicIntensitySwitch.setChecked(entry.isDynamicIntensityEnabled());
-        }
-        if (settingsIntensityRangeInput != null) {
-            settingsIntensityRangeInput.setText(trimDouble(entry.getIntensityVariationRange()));
-        }
-        if (settingsIntensityFrequencySeekBar != null) {
-            settingsIntensityFrequencySeekBar.setProgress(Math.round((float) entry.getIntensityVariationFrequency() * 100f));
-            updateIntensityFrequencyValue(settingsIntensityFrequencySeekBar.getProgress());
-        }
-        if (settingsPathVariationSwitch != null) {
-            settingsPathVariationSwitch.setChecked(entry.isNaturalPathVariationEnabled());
-        }
-        if (settingsPathVariationInput != null) {
-            settingsPathVariationInput.setText(trimDouble(entry.getPathVariationAmplitude()));
-        }
-        if (settingsAltitudeVariationSwitch != null) {
-            settingsAltitudeVariationSwitch.setChecked(entry.isNaturalAltitudeVariationEnabled());
-        }
-        if (settingsAltitudeBaseInput != null) {
-            settingsAltitudeBaseInput.setText(trimDouble(entry.getAltitudeBaseMeters()));
-        }
-        if (settingsAltitudeVariationRangeInput != null) {
-            settingsAltitudeVariationRangeInput.setText(trimDouble(entry.getAltitudeVariationRange()));
-        }
-        if (settingsAltitudeHeightInput != null) {
-            settingsAltitudeHeightInput.setText(trimDouble(entry.getAltitudeVariationHeightCentimeters()));
-        }
-        if (settingsAltitudeProbabilitySeekBar != null) {
-            settingsAltitudeProbabilitySeekBar.setProgress(Math.round((float) entry.getAltitudeVariationProbability() * 100f));
-            updateAltitudeProbabilityValue(settingsAltitudeProbabilitySeekBar.getProgress());
-        }
-        applySimulationConfigHotIfPossible();
-        GoUtils.DisplayToast(this, getString(R.string.route_settings_apply_success));
-    }
-
-    private String trimDouble(double value) {
-        if (Math.abs(value - Math.round(value)) < 0.000001d) {
-            return String.valueOf(Math.round(value));
-        }
-        return String.format(Locale.getDefault(), "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
     }
 
     private void persistSimulationPrefsWithRatio(String ratioNumerator) {
@@ -2795,16 +2525,6 @@ public class RouteRunActivity extends BaseActivity {
                 "联动 比例 link ratio"
         ));
         sections.add(new SettingsSection(
-                dialogView.findViewById(R.id.section_settings_steps),
-                getString(R.string.route_settings_letter_steps),
-                "步数 步频 米数 steps"
-        ));
-        sections.add(new SettingsSection(
-                dialogView.findViewById(R.id.section_settings_loop),
-                getString(R.string.route_settings_letter_loop),
-                "循环 次数 loop"
-        ));
-        sections.add(new SettingsSection(
                 dialogView.findViewById(R.id.section_settings_nmea),
                 getString(R.string.route_settings_letter_nmea),
                 "NMEA GPS 卫星 信号 精度 更新 interval"
@@ -2833,11 +2553,6 @@ public class RouteRunActivity extends BaseActivity {
                 dialogView.findViewById(R.id.section_settings_ringtone),
                 getString(R.string.route_settings_letter_ringtone),
                 "铃声 提醒 ringtone"
-        ));
-        sections.add(new SettingsSection(
-                dialogView.findViewById(R.id.section_settings_share),
-                getString(R.string.route_settings_letter_share),
-                "共享 上传 下载 share"
         ));
 
         letterRail.removeAllViews();
@@ -3941,24 +3656,6 @@ public class RouteRunActivity extends BaseActivity {
         }
     }
 
-    private static final class SearchableSimulationConfigItem implements PickerIndexable {
-        private final SharedSimulationConfigEntry entry;
-        private final String displayText;
-        private final String sortKey;
-
-        private SearchableSimulationConfigItem(SharedSimulationConfigEntry entry, String displayText, String sortKey) {
-            this.entry = entry;
-            this.displayText = displayText;
-            this.sortKey = sortKey;
-        }
-
-        @NonNull
-        @Override
-        public String getSortKey() {
-            return sortKey;
-        }
-    }
-
     private static final class RingtoneOption {
         private final String title;
         private final Uri uri;
@@ -4040,54 +3737,6 @@ public class RouteRunActivity extends BaseActivity {
             }
         }
         fillRouteAdapter(adapter, filteredItems);
-    }
-
-    private List<SearchableSimulationConfigItem> buildSimulationConfigItems(List<SharedSimulationConfigEntry> entries) {
-        List<SearchableSimulationConfigItem> items = new ArrayList<>();
-        for (SharedSimulationConfigEntry entry : entries) {
-            String displayText = String.format(
-                    Locale.getDefault(),
-                    "%s [%s] 循环 %d",
-                    entry.getName(),
-                    TextUtils.isEmpty(entry.getAuthorName()) ? "匿名" : entry.getAuthorName(),
-                    entry.getLoopCount()
-            );
-            items.add(new SearchableSimulationConfigItem(
-                    entry,
-                    displayText,
-                    SearchSortUtils.buildSortKey(entry.getName())
-            ));
-        }
-        items.sort(Comparator.comparing(item -> item.sortKey));
-        return items;
-    }
-
-    private void fillSimulationConfigAdapter(ArrayAdapter<String> adapter, List<SearchableSimulationConfigItem> items) {
-        adapter.clear();
-        if (items.isEmpty()) {
-            adapter.add(getString(R.string.searchable_picker_empty));
-        } else {
-            for (SearchableSimulationConfigItem item : items) {
-                adapter.add(item.displayText);
-            }
-        }
-        adapter.notifyDataSetChanged();
-    }
-
-    private void filterSimulationConfigItems(
-            String query,
-            List<SearchableSimulationConfigItem> sourceItems,
-            List<SearchableSimulationConfigItem> filteredItems,
-            ArrayAdapter<String> adapter
-    ) {
-        filteredItems.clear();
-        for (SearchableSimulationConfigItem item : sourceItems) {
-            if (SearchSortUtils.matches(query, item.entry.getName())
-                    || SearchSortUtils.matches(query, item.entry.getAuthorName())) {
-                filteredItems.add(item);
-            }
-        }
-        fillSimulationConfigAdapter(adapter, filteredItems);
     }
 
     private List<SearchableNfcItem> buildNfcItems(List<SharedNfcEntry> entries) {
