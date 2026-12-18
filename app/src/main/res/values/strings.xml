@@ -61,12 +61,6 @@
     <string name="setting_run_default">3.6</string>
     <string name="setting_bike">驾驶速度(米/秒)</string>
     <string name="setting_bike_default">10.0</string>
-    <string name="setting_location">位置</string>
-    <string name="setting_random_offset">随机偏移</string>
-    <string name="setting_random_offset_summary">仅在使用历史位置时生效</string>
-    <string name="setting_random_offset_default">10.0</string>
-    <string name="setting_lat_max_offset">经度最大偏移距离(米)</string>
-    <string name="setting_lon_max_offset">纬度最大偏移距离(米)</string>
     <string name="setting_group_log">记录</string>
     <string name="setting_log_off">关闭日志</string>
     <string name="setting_pos_history">历史记录有效期(天)</string>
@@ -158,7 +152,7 @@
         <item>@string/route_mode_speed</item>
         <item>@string/route_mode_cadence</item>
     </string-array>
-    <string name="route_loop_label">循环:</string>
+    <string name="route_loop_label">循环次数</string>
     <string name="route_speed_float">运动强度变化模式</string>
     <string name="route_dynamic_intensity_range_label">强度变化范围:</string>
     <string name="route_dynamic_intensity_range_hint">2.0</string>
@@ -186,10 +180,6 @@
     <string name="route_link_ratio_separator">:</string>
     <string name="route_link_ratio_hint">1</string>
     <string name="route_link_ratio_help">左侧输入联动的实际距离，右侧会同步当前速度值，达到这个比例后推进一次模拟位置。</string>
-    <string name="route_link_steps_per_meter_label">每米步数:</string>
-    <string name="route_link_steps_per_meter_hint">1</string>
-    <string name="route_link_steps_per_meter_invalid">每米步数无效。</string>
-    <string name="route_link_steps_per_meter_help">用于把传感器检测到的步数换算成实际米数。例如设置 10，表示 10 步算 1 米。</string>
     <string name="route_link_mode_speed_only">真实跑步联动仅支持速度模式。</string>
     <string name="route_link_sensor_unavailable">当前设备不支持计步传感器。</string>
     <string name="route_link_permission_denied">未授予运动识别权限，无法启动真实跑步联动。</string>
@@ -197,7 +187,6 @@
     <string name="route_link_stopped">真实跑步联动已停止。</string>
     <string name="route_link_invalid_ratio">联动比例无效。</string>
     <string name="route_link_settings_button">模拟设置</string>
-    <string name="route_link_loop_help">循环次数、强度变化和路径自然变化会同时影响普通模拟与真实跑步联动。</string>
     <string name="route_link_ringtone_button">提醒铃声</string>
     <string name="route_link_ringtone_default">默认通知音</string>
     <string name="route_link_ringtone_none">未选择提醒铃声</string>
@@ -226,7 +215,7 @@
     <string name="home_route_run_summary">选择本地路线，设置速度后开始模拟。</string>
     <string name="home_route_create">绘制路线</string>
     <string name="home_route_create_summary">点选地图绘制路径，或录制移动路线与海拔。</string>
-    <string name="home_settings_summary">调整随机偏移、海拔误差和日志，查看项目信息。</string>
+    <string name="home_settings_summary">管理日志和历史记录，查看项目信息。</string>
     <string name="home_dev_title">开发者选项</string>
     <string name="home_dev_summary">跳转系统开发者选项，配置模拟位置应用。</string>
     <string name="home_baidu_ak_summary">设置百度地图 AK，复制签名 SHA-1 和包名。</string>
@@ -265,7 +254,7 @@
     <string name="nfc_mock_failed">跳转失败：</string>
     <string name="nfc_copied">已复制。</string>
     <string name="nfc_copy_empty">没有可复制的内容。</string>
-    <string name="nfc_tools_summary">读取公开 NDEF 标签，或手动发送测试用 NDEF 跳转。</string>
+    <string name="nfc_tools_summary">未经测试，默认按不可用处理。</string>
     <string name="setting_license_protocol">使用的协议</string>
     <string name="setting_license_protocol_summary">GPL-3.0-only</string>
     <string name="setting_license_protocol_link">https://www.gnu.org/licenses/gpl-3.0.html</string>
@@ -290,26 +279,12 @@
     <string name="internal_login_status_logged_in">当前登录账号：%1$s\n账号类型：%2$s</string>
     <string name="internal_login_need_username">请输入内部账号。</string>
     <string name="internal_login_need_password">请输入内部密码。</string>
-    <string name="route_settings_upload_button">上传设置</string>
-    <string name="route_settings_download_button">下载设置</string>
-    <string name="route_settings_upload_title">上传模拟设置</string>
-    <string name="route_settings_upload_hint">请输入这组设置的名称</string>
-    <string name="route_settings_upload_success">模拟设置已上传。</string>
-    <string name="route_settings_upload_failed">上传模拟设置失败：</string>
-    <string name="route_settings_download_loading">正在加载共享设置…</string>
-    <string name="route_settings_download_empty">当前没有共享的模拟设置。</string>
-    <string name="route_settings_download_title">选择共享设置</string>
-    <string name="route_settings_download_failed">加载共享设置失败：</string>
-    <string name="route_settings_apply_success">共享模拟设置已导入。</string>
     <string name="route_settings_search_hint">搜索设置项</string>
     <string name="route_settings_letter_link">L</string>
-    <string name="route_settings_letter_steps">B</string>
-    <string name="route_settings_letter_loop">C</string>
     <string name="route_settings_letter_dynamic">Q</string>
     <string name="route_settings_letter_path">J</string>
     <string name="route_settings_letter_floating">X</string>
     <string name="route_settings_letter_ringtone">L</string>
-    <string name="route_settings_letter_share">G</string>
     <string name="route_algorithm_lab_title">算法验证实验室</string>
     <string name="route_algorithm_lab_summary">步频算法模拟器、GPS轨迹生成器、传感器一致性验证和测试数据管理。仅DEBUG内测版本可用，生成数据不注入系统。</string>
     <string name="route_algorithm_lab_button">打开算法验证实验室</string>
@@ -324,9 +299,4 @@
     <string name="route_floating_window_pause">暂停</string>
     <string name="route_floating_window_resume">继续</string>
     <string name="route_floating_window_title">路线模拟中</string>
-    <string name="setting_route_altitude">路线海拔</string>
-    <string name="setting_route_altitude_enabled">海拔随机误差</string>
-    <string name="setting_route_altitude_enabled_summary">回放时在路线海拔上叠加误差，保存的海拔保持原值。</string>
-    <string name="setting_route_altitude_range">最大误差（米）</string>
-    <string name="setting_route_altitude_range_summary">±%1$s 米</string>
 </resources>

@@ -96,79 +96,6 @@
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/section_settings_steps"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/route_link_steps_per_meter_label" />
-
-                    <EditText
-                        android:id="@+id/et_dialog_steps_per_meter"
-                        android:layout_width="72dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:hint="@string/route_link_steps_per_meter_hint"
-                        android:inputType="numberDecimal"
-                        android:text="1" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/route_link_steps_per_meter_help"
-                    android:textColor="#666666"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/section_settings_loop"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/route_loop_label" />
-
-                    <EditText
-                        android:id="@+id/et_dialog_loop_count"
-                        android:layout_width="56dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:inputType="number"
-                        android:text="100" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/route_link_loop_help"
-                    android:textColor="#666666"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <LinearLayout
                 android:id="@+id/section_settings_nmea"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -750,30 +677,6 @@
                     android:text="@string/route_link_ringtone_help"
                     android:textColor="#666666"
                     android:textSize="12sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/section_settings_share"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btn_dialog_upload_settings"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:text="@string/route_settings_upload_button" />
-
-                <Button
-                    android:id="@+id/btn_dialog_download_settings"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:text="@string/route_settings_download_button" />
             </LinearLayout>
 
         </LinearLayout>

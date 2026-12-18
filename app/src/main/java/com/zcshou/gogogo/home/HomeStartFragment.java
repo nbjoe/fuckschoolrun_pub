@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.acooldog.toolbox.NfcToolsActivity;
+import com.acooldog.toolbox.OperationTipsActivity;
 import com.acooldog.toolbox.R;
 import com.acooldog.toolbox.RouteActivity;
 import com.acooldog.toolbox.RouteCreateActivity;
@@ -34,6 +35,7 @@ public class HomeStartFragment extends Fragment {
         bindCard(view, R.id.card_route_run, RouteRunActivity.class);
         bindCard(view, R.id.card_route_create, RouteCreateActivity.class);
         bindCard(view, R.id.card_route_library, RouteActivity.class);
+        bindCard(view, R.id.card_guide, OperationTipsActivity.class);
     }
 
     private void bindCard(View root, int viewId, Class<?> activityClass) {
