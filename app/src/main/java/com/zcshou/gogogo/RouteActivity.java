@@ -1,5 +1,6 @@
 package com.acooldog.toolbox;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -19,7 +20,6 @@ import androidx.lifecycle.ViewModelProvider;
 import com.acooldog.toolbox.route.domain.model.RouteDefinition;
 import com.acooldog.toolbox.route.presentation.LocalRouteActionAdapter;
 import com.acooldog.toolbox.route.presentation.RouteListViewModel;
-import com.acooldog.toolbox.route.presentation.RouteModule;
 import com.acooldog.toolbox.utils.GoUtils;
 import com.acooldog.toolbox.utils.SearchSortUtils;
 import com.acooldog.toolbox.utils.ShareUtils;
@@ -33,6 +33,10 @@ public class RouteActivity extends BaseActivity {
     private LocalRouteActionAdapter localRouteAdapter;
     private TextView emptyView;
     private ListView routeListView;
+    private static final String EXPORT_ID = "export_route_id";
+    private String pendingExportId;
+    private final ActivityResultLauncher<String> exportLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), this::exportFile);
     private String currentQuery = "";
 
     private final ActivityResultLauncher<String[]> importLauncher =
@@ -42,6 +46,9 @@ public class RouteActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_route);
+        if (savedInstanceState != null) {
+            pendingExportId = savedInstanceState.getString(EXPORT_ID);
+        }
 
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
@@ -105,6 +112,30 @@ public class RouteActivity extends BaseActivity {
         }
     }
 
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString(EXPORT_ID, pendingExportId);
+    }
+
+    private void exportFile(@Nullable Uri destination) {
+        String id = pendingExportId;
+        pendingExportId = null;
+        if (destination == null) {
+            return;
+        }
+        List<RouteDefinition> routes = viewModel.getRoutes().getValue();
+        if (routes != null) {
+            for (RouteDefinition route : routes) {
+                if (route.getId().equals(id)) {
+                    viewModel.exportRoute(route, destination);
+                    return;
+                }
+            }
+        }
+        GoUtils.DisplayToast(this, getString(R.string.local_export_failed));
+    }
+
     private void handleImportedRoute(Uri uri) {
         if (uri == null) {
             return;
@@ -141,7 +172,7 @@ public class RouteActivity extends BaseActivity {
                         GoUtils.DisplayToast(this, getString(R.string.route_delete_failed));
                     }
                 })
-                .setNegativeButton(R.string.route_share_cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
@@ -171,7 +202,22 @@ public class RouteActivity extends BaseActivity {
 
         @Override
         public void onShare(RouteDefinition routeDefinition) {
-            ShareUtils.shareFile(RouteActivity.this, routeDefinition.getFile(), routeDefinition.getName());
+            new AlertDialog.Builder(RouteActivity.this)
+                    .setTitle(R.string.local_export_title)
+                    .setItems(R.array.local_export_actions, (dialog, which) -> {
+                        if (which == 0) {
+                            pendingExportId = routeDefinition.getId();
+                            try {
+                                exportLauncher.launch(routeDefinition.getFile().getName());
+                            } catch (ActivityNotFoundException exception) {
+                                pendingExportId = null;
+                                GoUtils.DisplayToast(RouteActivity.this, getString(R.string.local_export_failed));
+                            }
+                        } else {
+                            ShareUtils.shareFile(RouteActivity.this, routeDefinition.getFile(), routeDefinition.getName());
+                        }
+                    })
+                    .show();
         }
 
         @Override

@@ -3,13 +3,11 @@ package com.acooldog.toolbox;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
-import androidx.preference.EditTextPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SwitchPreferenceCompat;
@@ -18,24 +16,6 @@ import com.acooldog.toolbox.utils.GoUtils;
 import com.elvishew.xlog.XLog;
 
 public class FragmentSettings extends PreferenceFragmentCompat {
-
-    private void setupDecimalEditTextPreference(EditTextPreference preference) {
-        if (preference != null) {
-            preference.setSummaryProvider((Preference.SummaryProvider<EditTextPreference>) pref ->
-                    getResources().getString(R.string.setting_current_value) + pref.getText());
-            preference.setOnBindEditTextListener(editText -> {
-                editText.setInputType(InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_CLASS_NUMBER);
-                editText.setSelection(editText.length());
-            });
-            preference.setOnPreferenceChangeListener((pref, newValue) -> {
-                if (newValue.toString().trim().isEmpty()) {
-                    GoUtils.DisplayToast(this.getContext(), getResources().getString(R.string.app_error_input_null));
-                    return false;
-                }
-                return true;
-            });
-        }
-    }
 
     private void setupLinkPreference(String key, int urlStringResId) {
         Preference preference = findPreference(key);
@@ -106,9 +86,6 @@ public class FragmentSettings extends PreferenceFragmentCompat {
                 }
             });
         }
-
-        EditTextPreference pfPosHisValid = findPreference("setting_pos_history");
-        setupDecimalEditTextPreference(pfPosHisValid);
 
         setupDocumentPreference("setting_user_agreement", R.string.app_agreement, R.string.app_agreement_content);
         setupDocumentPreference("setting_disclaimer", R.string.app_privacy, R.string.app_privacy_content);

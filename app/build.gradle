@@ -41,7 +41,6 @@ def privateBuild = buildProfile == 'private'
 def releaseVersion = 'v1.1'
 def mapsApiKey = privateBuild ? readLocalConfig('MAPS_API_KEY') : ''
 def mapsSafeCode = privateBuild ? readLocalConfig('MAPS_SAFE_CODE') : ''
-def shareApiBaseUrl = privateBuild ? readLocalConfig('SHARE_API_BASE_URL') : ''
 def repositoryUrl = privateBuild
         ? 'https://github.com/nbjoe/fuckschoolrun'
         : 'https://github.com/nbjoe/fuckschoolrun_pub'
@@ -93,7 +92,6 @@ android {
         resValue 'string', 'app_project_repository_url', repositoryUrl
         buildConfigField "String", "MAPS_SAFE_CODE", "\"${escapeBuildConfigString(mapsSafeCode)}\""
         buildConfigField "String", "MAPS_API_KEY", "\"${escapeBuildConfigString(mapsApiKey)}\""
-        buildConfigField "String", "SHARE_API_BASE_URL", "\"${escapeBuildConfigString(shareApiBaseUrl)}\""
     }
     buildTypes {
         release {
@@ -153,12 +151,6 @@ android {
         includeInBundle false
     }
     namespace 'com.acooldog.toolbox'
-//    lintOptions {
-//        checkReleaseBuilds false
-//        // Or, if you prefer, you can continue to check for errors in release builds,
-//        // but continue the build even when errors are found:
-//        abortOnError false
-//    }
 
     // 指定输出的可执行程序的名字
     applicationVariants.configureEach { variant ->
@@ -173,15 +165,14 @@ android {
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
-    // AppCompat 1.5.1 开始显式依赖于 Lifecycle 2.5.1 和 SavedState 1.2.0
+    // 百度定位 SDK 内部也会调用 OkHttp。
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.5.1'
     implementation 'androidx.appcompat:appcompat:1.5.1'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'com.google.android.material:material:1.7.0'
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.elvishew:xlog:1.11.1'
-    implementation files('libs/BaiduLBS_Android.jar')
     if (algorithmTestModulesAvailable) {
         debugImplementation project(':algorithm-test-kit')
         debugImplementation project(':sensor-test-engine')

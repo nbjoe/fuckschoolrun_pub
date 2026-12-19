@@ -35,13 +35,10 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
-import android.widget.ListView;
 import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
@@ -78,23 +75,16 @@ import com.acooldog.toolbox.nfc.data.AndroidNfcPayloadDispatcher;
 import com.acooldog.toolbox.nfc.domain.NfcPayload;
 import com.acooldog.toolbox.nfc.domain.NfcPayloadDispatchResult;
 import com.acooldog.toolbox.nfc.domain.SendNfcPayloadUseCase;
-import com.acooldog.toolbox.config.InternalAuthStore;
 import com.acooldog.toolbox.config.SimulationPrefsStore;
 import com.acooldog.toolbox.route.domain.model.RouteDefinition;
 import com.acooldog.toolbox.route.domain.model.RoutePoint;
 import com.acooldog.toolbox.route.domain.model.RouteSimulationConfig;
-import com.acooldog.toolbox.route.domain.model.RouteShareInfo;
 import com.acooldog.toolbox.route.domain.service.RouteEditUtils;
 import com.acooldog.toolbox.route.domain.service.LocationSimulationGateway;
 import com.acooldog.toolbox.route.presentation.RouteRunViewModel;
-import com.acooldog.toolbox.share.domain.model.SharedNfcEntry;
-import com.acooldog.toolbox.share.domain.model.SharedRoutePayload;
-import com.acooldog.toolbox.share.domain.model.SharedRouteSummary;
-import com.acooldog.toolbox.share.presentation.ShareModule;
 import com.acooldog.toolbox.service.ServiceGo;
 import com.acooldog.toolbox.utils.GoUtils;
 import com.acooldog.toolbox.utils.MapUtils;
-import com.acooldog.toolbox.utils.SearchSortUtils;
 import com.elvishew.xlog.XLog;
 
 import java.util.ArrayList;
@@ -107,8 +97,6 @@ import android.view.ViewGroup;
 
 public class RouteRunActivity extends BaseActivity {
     public static final String EXTRA_ROUTE_ID = "route_id";
-    public static final String EXTRA_SHARED_ROUTE_ID = "shared_route_id";
-    public static final String EXTRA_SHARED_ROUTE_NAME = "shared_route_name";
     public static final String EXTRA_PENDING_NFC_URL = "pending_nfc_url";
     public static final String EXTRA_PENDING_NFC_PACKAGE = "pending_nfc_package";
     public static final String EXTRA_PENDING_NFC_SOURCE = "pending_nfc_source";
@@ -130,7 +118,6 @@ public class RouteRunActivity extends BaseActivity {
     private View bottomControlLayout;
     private EditText speedInput;
     private EditText loopInput;
-    private CheckBox speedFloatCheckBox;
     private Button toggleButton;
     private Button realRunLinkButton;
     private ImageButton panelToggleButton;
@@ -303,7 +290,6 @@ public class RouteRunActivity extends BaseActivity {
         bottomControlLayout = findViewById(R.id.layout_run_bottom_control);
         speedInput = findViewById(R.id.et_run_speed);
         loopInput = findViewById(R.id.et_loop_count);
-        speedFloatCheckBox = findViewById(R.id.cb_speed_float);
         privacyMaskPanel = findViewById(R.id.route_privacy_mask_panel);
         privacyMaskText = findViewById(R.id.route_privacy_mask_text);
         Button loadButton = findViewById(R.id.btn_run_load);
@@ -332,7 +318,7 @@ public class RouteRunActivity extends BaseActivity {
         capturePendingNfcPayload(getIntent());
         bindCompletionOverlay();
 
-        loadButton.setOnClickListener(v -> showLoadOptions());
+        loadButton.setOnClickListener(v -> showRoutePicker());
         nfcEntryButton.setOnClickListener(v -> simulateCampusRunEntry());
         toggleButton.setOnClickListener(v -> toggleSimulation());
         realRunLinkButton.setOnClickListener(v -> toggleRealRunLink());
@@ -349,15 +335,12 @@ public class RouteRunActivity extends BaseActivity {
         promptMockLocationIfNeeded();
 
         String preselectedRouteId = getIntent().getStringExtra(EXTRA_ROUTE_ID);
-        String preselectedSharedRouteId = getIntent().getStringExtra(EXTRA_SHARED_ROUTE_ID);
         if (!TextUtils.isEmpty(preselectedRouteId)) {
             try {
                 viewModel.selectRouteById(preselectedRouteId);
             } catch (Exception ignored) {
                 // Ignore and keep picker available.
             }
-        } else if (!TextUtils.isEmpty(preselectedSharedRouteId)) {
-            loadSharedRouteForSimulation(preselectedSharedRouteId, getIntent().getStringExtra(EXTRA_SHARED_ROUTE_NAME));
         } else {
             restoreLastRouteSelection();
         }
@@ -505,27 +488,10 @@ public class RouteRunActivity extends BaseActivity {
         }
     }
 
-    private void showLoadOptions() {
-        String[] options = {
-                getString(R.string.route_pick_local_option),
-                getString(R.string.route_pick_shared_option)
-        };
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.route_pick_source_title)
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) {
-                        showRoutePicker();
-                    } else {
-                        loadSharedRoutes();
-                    }
-                })
-                .show();
-    }
-
     private void showRoutePicker() {
         List<RouteDefinition> routes = viewModel.getRoutes().getValue();
         if (routes == null || routes.isEmpty()) {
-            GoUtils.DisplayToast(this, "请先创建、导入或下载路线");
+            GoUtils.DisplayToast(this, "请先创建或导入路线");
             return;
         }
 
@@ -538,133 +504,6 @@ public class RouteRunActivity extends BaseActivity {
                 .setTitle("选择路线")
                 .setItems(routeNames, (dialog, which) -> viewModel.selectRoute(routes.get(which)))
                 .show();
-    }
-
-    private void loadSharedRoutes() {
-        if (!GoUtils.isNetworkAvailable(this)) {
-            GoUtils.DisplayToast(this, getString(R.string.app_error_network));
-            return;
-        }
-        GoUtils.DisplayToast(this, getString(R.string.route_shared_loading));
-        ioExecutor.execute(() -> {
-            try {
-                List<SharedRouteSummary> routes = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .getSharedRoutes();
-                runOnUiThread(() -> showSharedRoutePicker(routes));
-            } catch (Exception exception) {
-                runOnUiThread(() -> GoUtils.DisplayToast(this, buildDetailedToast(R.string.route_shared_load_failed, exception)));
-            }
-        });
-    }
-
-    private void showSharedRoutePicker(List<SharedRouteSummary> routes) {
-        if (routes == null || routes.isEmpty()) {
-            GoUtils.DisplayToast(this, getString(R.string.route_shared_empty));
-            return;
-        }
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_searchable_picker, null);
-        EditText searchInput = dialogView.findViewById(R.id.searchable_picker_input);
-        ListView listView = dialogView.findViewById(R.id.searchable_picker_list);
-        LinearLayout letterRail = dialogView.findViewById(R.id.searchable_picker_letter_rail);
-        List<SearchableRouteItem> allItems = buildRouteItems(routes);
-        List<SearchableRouteItem> filteredItems = new ArrayList<>(allItems);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
-        fillRouteAdapter(adapter, filteredItems);
-        listView.setAdapter(adapter);
-        updatePickerLetterRail(letterRail, listView, filteredItems);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.route_shared_pick_title)
-                .setView(dialogView)
-                .setNegativeButton(R.string.route_share_cancel, null)
-                .create();
-        dialog.setOnShowListener(ignored -> resizeDialogWindow(dialog, 0.82f, 0.70f));
-        listView.setOnItemClickListener((parent, view, position, id) -> {
-            if (filteredItems.isEmpty()) {
-                return;
-            }
-            dialog.dismiss();
-            SharedRouteSummary summary = filteredItems.get(position).summary;
-            if (summary.isPrivacyMode()) {
-                loadSharedRouteForSimulation(summary.getId(), summary.getName());
-            } else {
-                downloadSharedRoute(summary);
-            }
-        });
-        searchInput.addTextChangedListener(new SimpleTextWatcher() {
-            @Override
-            public void afterTextChanged(Editable editable) {
-                filterRouteItems(editable == null ? "" : editable.toString(), allItems, filteredItems, adapter);
-                updatePickerLetterRail(letterRail, listView, filteredItems);
-            }
-        });
-        dialog.show();
-    }
-
-    private void downloadSharedRoute(SharedRouteSummary summary) {
-        GoUtils.DisplayToast(this, getString(R.string.route_shared_downloading));
-        ioExecutor.execute(() -> {
-            try {
-                SharedRoutePayload payload = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .getSharedRoute(summary.getId());
-                String localName = TextUtils.isEmpty(payload.getName()) ? summary.getName() : payload.getName();
-                viewModel.saveRoute(localName, payload.getPoints(), payload.toShareInfo(true));
-                runOnUiThread(() -> GoUtils.DisplayToast(
-                        this,
-                        getString(payload.isPrivacyMode() ? R.string.route_shared_downloaded_private : R.string.route_shared_downloaded)
-                ));
-            } catch (Exception exception) {
-                runOnUiThread(() -> GoUtils.DisplayToast(this, buildDetailedToast(R.string.route_shared_download_failed, exception)));
-            }
-        });
-    }
-
-    private void loadSharedRouteForSimulation(String shareId, @Nullable String fallbackName) {
-        if (TextUtils.isEmpty(shareId)) {
-            return;
-        }
-        if (!GoUtils.isNetworkAvailable(this)) {
-            GoUtils.DisplayToast(this, getString(R.string.app_error_network));
-            return;
-        }
-        GoUtils.DisplayToast(this, getString(R.string.route_shared_downloading));
-        ioExecutor.execute(() -> {
-            try {
-                SharedRoutePayload payload = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .getSharedRoute(shareId);
-                String routeName = TextUtils.isEmpty(payload.getName()) ? fallbackName : payload.getName();
-                if (TextUtils.isEmpty(routeName)) {
-                    routeName = "shared_" + shareId;
-                }
-                RouteDefinition routeDefinition = new RouteDefinition(
-                        "shared_preview_" + shareId,
-                        routeName,
-                        payload.getCreatedAt(),
-                        System.currentTimeMillis(),
-                        payload.getPoints(),
-                        new java.io.File(getCacheDir(), "shared_preview_" + shareId + ".route.json"),
-                        new RouteShareInfo(
-                                shareId,
-                                true,
-                                payload.isPrivacyMode(),
-                                true,
-                                payload.getCreatedAt()
-                        )
-                );
-                runOnUiThread(() -> {
-                    viewModel.selectRoute(routeDefinition);
-                    GoUtils.DisplayToast(
-                            this,
-                            getString(payload.isPrivacyMode() ? R.string.route_privacy_simulation_loaded : R.string.route_shared_downloaded)
-                    );
-                });
-            } catch (Exception exception) {
-                runOnUiThread(() -> GoUtils.DisplayToast(this, buildDetailedToast(R.string.route_shared_download_failed, exception)));
-            }
-        });
     }
 
     private void capturePendingNfcPayload(@Nullable Intent intent) {
@@ -692,86 +531,10 @@ public class RouteRunActivity extends BaseActivity {
         String url = prefsStore.getNfcUrl();
         String packageName = prefsStore.getNfcPackageName();
         if (TextUtils.isEmpty(url) || TextUtils.isEmpty(packageName)) {
-            showNfcConfigChoiceDialog();
+            showManualNfcInputDialog();
             return;
         }
-        applyNfcConfigAndQueue(new SharedNfcEntry("", "", url, packageName, prefsStore.getNfcSource(), System.currentTimeMillis()));
-    }
-
-    private void showNfcConfigChoiceDialog() {
-        String[] options = {
-                getString(R.string.route_nfc_download_option),
-                getString(R.string.route_nfc_manual_option)
-        };
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.route_nfc_setup_title)
-                .setMessage(R.string.route_nfc_setup_message)
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) {
-                        loadSharedNfcEntriesForSimulation();
-                    } else {
-                        showManualNfcInputDialog();
-                    }
-                })
-                .setNegativeButton(R.string.nfc_share_cancel, null)
-                .show();
-    }
-
-    private void loadSharedNfcEntriesForSimulation() {
-        if (!GoUtils.isNetworkAvailable(this)) {
-            GoUtils.DisplayToast(this, getString(R.string.app_error_network));
-            return;
-        }
-        GoUtils.DisplayToast(this, getString(R.string.nfc_download_loading));
-        ioExecutor.execute(() -> {
-            try {
-                List<SharedNfcEntry> entries = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .getSharedNfcEntries();
-                runOnUiThread(() -> showSharedNfcPickerForSimulation(entries));
-            } catch (Exception exception) {
-                runOnUiThread(() -> GoUtils.DisplayToast(this, buildDetailedToast(R.string.nfc_download_failed, exception)));
-            }
-        });
-    }
-
-    private void showSharedNfcPickerForSimulation(List<SharedNfcEntry> entries) {
-        if (entries == null || entries.isEmpty()) {
-            GoUtils.DisplayToast(this, getString(R.string.nfc_download_empty));
-            return;
-        }
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_searchable_picker, null);
-        EditText searchInput = dialogView.findViewById(R.id.searchable_picker_input);
-        ListView listView = dialogView.findViewById(R.id.searchable_picker_list);
-        LinearLayout letterRail = dialogView.findViewById(R.id.searchable_picker_letter_rail);
-        List<SearchableNfcItem> allItems = buildNfcItems(entries);
-        List<SearchableNfcItem> filteredItems = new ArrayList<>(allItems);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
-        fillNfcAdapter(adapter, filteredItems);
-        listView.setAdapter(adapter);
-        updatePickerLetterRail(letterRail, listView, filteredItems);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.nfc_download_pick_title)
-                .setView(dialogView)
-                .setNegativeButton(R.string.nfc_share_cancel, null)
-                .create();
-        dialog.setOnShowListener(ignored -> resizeDialogWindow(dialog, 0.82f, 0.70f));
-        listView.setOnItemClickListener((parent, view, position, id) -> {
-            if (filteredItems.isEmpty()) {
-                return;
-            }
-            dialog.dismiss();
-            applyNfcConfigAndQueue(filteredItems.get(position).entry);
-        });
-        searchInput.addTextChangedListener(new SimpleTextWatcher() {
-            @Override
-            public void afterTextChanged(Editable editable) {
-                filterNfcItems(editable == null ? "" : editable.toString(), allItems, filteredItems, adapter);
-                updatePickerLetterRail(letterRail, listView, filteredItems);
-            }
-        });
-        dialog.show();
+        applyNfcConfigAndQueue(new NfcPayload(url, packageName, prefsStore.getNfcSource()));
     }
 
     private void showManualNfcInputDialog() {
@@ -785,7 +548,7 @@ public class RouteRunActivity extends BaseActivity {
                 .setTitle(R.string.route_nfc_manual_title)
                 .setView(dialogView)
                 .setPositiveButton(R.string.route_nfc_manual_confirm, null)
-                .setNegativeButton(R.string.nfc_share_cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String url = urlEdit.getText() == null ? "" : urlEdit.getText().toString().trim();
@@ -799,15 +562,13 @@ public class RouteRunActivity extends BaseActivity {
                 return;
             }
             dialog.dismiss();
-            applyNfcConfigAndQueue(new SharedNfcEntry("", "", url, packageName, "manual", System.currentTimeMillis()));
+            applyNfcConfigAndQueue(new NfcPayload(url, packageName, "manual"));
         }));
         dialog.show();
     }
 
-    private void applyNfcConfigAndQueue(SharedNfcEntry entry) {
-        String source = TextUtils.isEmpty(entry.getSource()) ? "manual" : entry.getSource();
-        prefsStore.saveNfcConfig(entry.getUrl(), entry.getPackageName(), source);
-        NfcPayload payload = new NfcPayload(entry.getUrl(), entry.getPackageName(), source);
+    private void applyNfcConfigAndQueue(NfcPayload payload) {
+        prefsStore.saveNfcConfig(payload.getUrl(), payload.getPackageName(), payload.getSource());
         Boolean running = viewModel.isRunning().getValue();
         if (running != null && running) {
             dispatchNfcPayload(payload);
@@ -946,9 +707,9 @@ public class RouteRunActivity extends BaseActivity {
     private void ensureServiceStarted(RouteDefinition routeDefinition, @Nullable RoutePoint seedPoint) {
         RoutePoint firstPoint = seedPoint == null ? routeDefinition.getPoints().get(0) : seedPoint;
         Intent serviceIntent = new Intent(this, ServiceGo.class);
-        serviceIntent.putExtra(MainActivity.LNG_MSG_ID, firstPoint.getWgsLongitude());
-        serviceIntent.putExtra(MainActivity.LAT_MSG_ID, firstPoint.getWgsLatitude());
-        serviceIntent.putExtra(MainActivity.ALT_MSG_ID,
+        serviceIntent.putExtra(ServiceGo.LNG_MSG_ID, firstPoint.getWgsLongitude());
+        serviceIntent.putExtra(ServiceGo.LAT_MSG_ID, firstPoint.getWgsLatitude());
+        serviceIntent.putExtra(ServiceGo.ALT_MSG_ID,
                 firstPoint.getAltitudeOr(RouteSimulationConfig.DEFAULT_ALTITUDE_BASE_METERS));
         startForegroundService(serviceIntent);
         if (!bound) {
@@ -1580,12 +1341,6 @@ public class RouteRunActivity extends BaseActivity {
         if (routeDefinition.shouldMaskMapForSimulation()) {
             return getString(R.string.route_label_shared_private, routeDefinition.getName());
         }
-        if (routeDefinition.isDownloadedFromShared()) {
-            return getString(R.string.route_label_shared_downloaded, routeDefinition.getName());
-        }
-        if (routeDefinition.isSharedRoute()) {
-            return getString(R.string.route_label_shared_uploaded, routeDefinition.getName());
-        }
         return routeDefinition.getName();
     }
 
@@ -1606,7 +1361,6 @@ public class RouteRunActivity extends BaseActivity {
         };
         speedInput.addTextChangedListener(watcher);
         loopInput.addTextChangedListener(watcher);
-        speedFloatCheckBox.setOnCheckedChangeListener((buttonView, isChecked) -> handleSimulationConfigInputChanged());
     }
 
     private void handleSimulationConfigInputChanged() {
@@ -1653,7 +1407,6 @@ public class RouteRunActivity extends BaseActivity {
         restoringSimulationPrefs = true;
         speedInput.setText(prefsStore.getRouteSpeed());
         loopInput.setText(prefsStore.getRouteLoopCount());
-        speedFloatCheckBox.setChecked(prefsStore.isRouteSpeedFloat());
         restoringSimulationPrefs = false;
     }
 
@@ -1661,14 +1414,7 @@ public class RouteRunActivity extends BaseActivity {
         if (prefsStore == null || speedInput == null) {
             return;
         }
-        RouteDefinition selectedRoute = viewModel.getSelectedRoute().getValue();
-        prefsStore.saveRouteConfig(
-                speedInput.getText() == null ? "" : speedInput.getText().toString(),
-                loopInput.getText() == null ? "" : loopInput.getText().toString(),
-                speedFloatCheckBox.isChecked(),
-                selectedRoute == null ? "" : selectedRoute.getId(),
-                prefsStore.getRouteLinkRatioNumerator()
-        );
+        persistSimulationPrefsWithRatio(prefsStore.getRouteLinkRatioNumerator(), prefsStore.isRouteSpeedFloat());
     }
 
     private double parseSimulationValue(EditText input) {
@@ -1705,7 +1451,7 @@ public class RouteRunActivity extends BaseActivity {
         try {
             double speed = parseSimulationValue(speedInput);
             int loopCount = parseLoopCount(loopInput);
-            boolean dynamicIntensityEnabled = speedFloatCheckBox.isChecked();
+            boolean dynamicIntensityEnabled = prefsStore.isRouteSpeedFloat();
             double intensityVariationRange = dynamicIntensityEnabled
                     ? parsePositiveDouble(
                             prefsStore.getRouteIntensityVariationRange(),
@@ -2000,7 +1746,7 @@ public class RouteRunActivity extends BaseActivity {
         settingsUpdateIntervalSeekBar.setProgress(updateIntervalToProgress(prefsStore.getLocationUpdateIntervalMillis()));
         updateUpdateIntervalValue(settingsUpdateIntervalSeekBar.getProgress());
         settingsNetworkSimulationSwitch.setChecked(prefsStore.isNetworkSimulationEnabled());
-        settingsDynamicIntensitySwitch.setChecked(speedFloatCheckBox.isChecked());
+        settingsDynamicIntensitySwitch.setChecked(prefsStore.isRouteSpeedFloat());
         settingsIntensityRangeInput.setText(prefsStore.getRouteIntensityVariationRange());
         settingsIntensityFrequencySeekBar.setProgress(
                 Math.round(prefsStore.getRouteIntensityVariationFrequency() * 100f)
@@ -2265,7 +2011,6 @@ public class RouteRunActivity extends BaseActivity {
                 throw new IllegalArgumentException(getString(R.string.route_floating_window_permission_required));
             }
 
-            speedFloatCheckBox.setChecked(dynamicIntensityEnabled);
             prefsStore.saveRouteIntensityVariationSettings(intensityRange, intensityFrequency);
             prefsStore.saveRoutePathVariationSettings(naturalPathVariationEnabled, pathVariationAmplitude);
             prefsStore.saveRouteAltitudeVariationSettings(
@@ -2283,7 +2028,7 @@ public class RouteRunActivity extends BaseActivity {
                     updateIntervalMillis,
                     networkSimulationEnabled
             );
-            persistSimulationPrefsWithRatio(ratioNumerator);
+            persistSimulationPrefsWithRatio(ratioNumerator, dynamicIntensityEnabled);
             applySimulationConfigHotIfPossible();
             if (serviceBinder != null) {
                 serviceBinder.reloadSimulationSettings();
@@ -2301,12 +2046,12 @@ public class RouteRunActivity extends BaseActivity {
         }
     }
 
-    private void persistSimulationPrefsWithRatio(String ratioNumerator) {
+    private void persistSimulationPrefsWithRatio(String ratioNumerator, boolean intensityEnabled) {
         RouteDefinition selectedRoute = viewModel.getSelectedRoute().getValue();
         prefsStore.saveRouteConfig(
                 speedInput.getText() == null ? "" : speedInput.getText().toString(),
                 loopInput.getText() == null ? "" : loopInput.getText().toString(),
-                speedFloatCheckBox.isChecked(),
+                intensityEnabled,
                 selectedRoute == null ? "" : selectedRoute.getId(),
                 ratioNumerator
         );
@@ -2598,63 +2343,6 @@ public class RouteRunActivity extends BaseActivity {
                 }
             }
         });
-    }
-
-    private void updatePickerLetterRail(
-            @Nullable LinearLayout letterRail,
-            @Nullable ListView listView,
-            @NonNull List<? extends PickerIndexable> items
-    ) {
-        if (letterRail == null || listView == null) {
-            return;
-        }
-        letterRail.removeAllViews();
-        String lastLetter = null;
-        for (PickerIndexable item : items) {
-            if (item == null) {
-                continue;
-            }
-            String letter = resolvePickerLetter(item.getSortKey());
-            if (TextUtils.equals(lastLetter, letter)) {
-                continue;
-            }
-            lastLetter = letter;
-            TextView letterView = new TextView(this);
-            letterView.setText(letter);
-            letterView.setTextColor(Color.parseColor("#54657E"));
-            letterView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            letterView.setGravity(Gravity.CENTER);
-            letterView.setPadding(0, Math.round(dp(4f)), 0, Math.round(dp(4f)));
-            letterView.setOnClickListener(v -> {
-                int targetIndex = findFirstIndexForLetter(items, letter);
-                if (targetIndex >= 0) {
-                    listView.setSelection(targetIndex);
-                }
-            });
-            letterRail.addView(letterView, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            ));
-        }
-    }
-
-    private int findFirstIndexForLetter(@NonNull List<? extends PickerIndexable> items, @NonNull String targetLetter) {
-        for (int index = 0; index < items.size(); index++) {
-            PickerIndexable item = items.get(index);
-            if (item != null && TextUtils.equals(resolvePickerLetter(item.getSortKey()), targetLetter)) {
-                return index;
-            }
-        }
-        return -1;
-    }
-
-    @NonNull
-    private String resolvePickerLetter(@Nullable String sortKey) {
-        if (TextUtils.isEmpty(sortKey)) {
-            return "#";
-        }
-        char firstChar = Character.toUpperCase(sortKey.charAt(0));
-        return firstChar >= 'A' && firstChar <= 'Z' ? String.valueOf(firstChar) : "#";
     }
 
     private void updateSettingsContentState(@Nullable View content, boolean enabled) {
@@ -3620,42 +3308,6 @@ public class RouteRunActivity extends BaseActivity {
         }
     }
 
-    private static final class SearchableRouteItem implements PickerIndexable {
-        private final SharedRouteSummary summary;
-        private final String displayText;
-        private final String sortKey;
-
-        private SearchableRouteItem(SharedRouteSummary summary, String displayText, String sortKey) {
-            this.summary = summary;
-            this.displayText = displayText;
-            this.sortKey = sortKey;
-        }
-
-        @NonNull
-        @Override
-        public String getSortKey() {
-            return sortKey;
-        }
-    }
-
-    private static final class SearchableNfcItem implements PickerIndexable {
-        private final SharedNfcEntry entry;
-        private final String displayText;
-        private final String sortKey;
-
-        private SearchableNfcItem(SharedNfcEntry entry, String displayText, String sortKey) {
-            this.entry = entry;
-            this.displayText = displayText;
-            this.sortKey = sortKey;
-        }
-
-        @NonNull
-        @Override
-        public String getSortKey() {
-            return sortKey;
-        }
-    }
-
     private static final class RingtoneOption {
         private final String title;
         private final Uri uri;
@@ -3678,10 +3330,6 @@ public class RouteRunActivity extends BaseActivity {
         }
     }
 
-    private interface PickerIndexable {
-        @NonNull String getSortKey();
-    }
-
     private abstract static class SimpleTextWatcher implements TextWatcher {
         @Override
         public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -3694,86 +3342,4 @@ public class RouteRunActivity extends BaseActivity {
         }
     }
 
-    private List<SearchableRouteItem> buildRouteItems(List<SharedRouteSummary> routes) {
-        List<SearchableRouteItem> items = new ArrayList<>();
-        for (SharedRouteSummary route : routes) {
-            String privacyTag = route.isPrivacyMode() ? getString(R.string.route_shared_privacy_tag) + " " : "";
-            String displayText = String.format(
-                    Locale.getDefault(),
-                    "%s%s · %d %s",
-                    privacyTag,
-                    route.getName(),
-                    route.getPointCount(),
-                    getString(R.string.route_points_unit)
-            );
-            items.add(new SearchableRouteItem(route, displayText, SearchSortUtils.buildSortKey(route.getName())));
-        }
-        items.sort(Comparator.comparing(item -> item.sortKey));
-        return items;
-    }
-
-    private void fillRouteAdapter(ArrayAdapter<String> adapter, List<SearchableRouteItem> items) {
-        adapter.clear();
-        if (items.isEmpty()) {
-            adapter.add(getString(R.string.searchable_picker_empty));
-        } else {
-            for (SearchableRouteItem item : items) {
-                adapter.add(item.displayText);
-            }
-        }
-        adapter.notifyDataSetChanged();
-    }
-
-    private void filterRouteItems(
-            String query,
-            List<SearchableRouteItem> sourceItems,
-            List<SearchableRouteItem> filteredItems,
-            ArrayAdapter<String> adapter
-    ) {
-        filteredItems.clear();
-        for (SearchableRouteItem item : sourceItems) {
-            if (SearchSortUtils.matches(query, item.summary.getName())) {
-                filteredItems.add(item);
-            }
-        }
-        fillRouteAdapter(adapter, filteredItems);
-    }
-
-    private List<SearchableNfcItem> buildNfcItems(List<SharedNfcEntry> entries) {
-        List<SearchableNfcItem> items = new ArrayList<>();
-        for (SharedNfcEntry entry : entries) {
-            String displayText = entry.getName() + " · " + entry.getPackageName();
-            items.add(new SearchableNfcItem(entry, displayText, SearchSortUtils.buildSortKey(entry.getName())));
-        }
-        items.sort(Comparator.comparing(item -> item.sortKey));
-        return items;
-    }
-
-    private void fillNfcAdapter(ArrayAdapter<String> adapter, List<SearchableNfcItem> items) {
-        adapter.clear();
-        if (items.isEmpty()) {
-            adapter.add(getString(R.string.searchable_picker_empty));
-        } else {
-            for (SearchableNfcItem item : items) {
-                adapter.add(item.displayText);
-            }
-        }
-        adapter.notifyDataSetChanged();
-    }
-
-    private void filterNfcItems(
-            String query,
-            List<SearchableNfcItem> sourceItems,
-            List<SearchableNfcItem> filteredItems,
-            ArrayAdapter<String> adapter
-    ) {
-        filteredItems.clear();
-        for (SearchableNfcItem item : sourceItems) {
-            if (SearchSortUtils.matches(query, item.entry.getName())
-                    || SearchSortUtils.matches(query, item.entry.getPackageName())) {
-                filteredItems.add(item);
-            }
-        }
-        fillNfcAdapter(adapter, filteredItems);
-    }
 }

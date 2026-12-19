@@ -18,14 +18,13 @@
 2. 在百度地图开放平台创建 **Android SDK** 类型的 AK。将复制的值填入「发布版 SHA1」和「PackageName」，启用 **Android地图SDK** 和 **Android定位SDK**。 [百度官方申请说明](https://lbsyun.baidu.com/docs/guide?title=android-guide%2Fcreate-project%2Fak)
 3. 把 AK 填回「AK设置」并保存，然后强行停止应用并重新打开。
 
-地点搜索、在线分享和下载依赖另行配置的后端服务。
+地点搜索使用百度地图 SDK 的地点检索服务。需要搜索时，请给 AK 开通「地图SDK地点检索」，输入关键词后按搜索键。也可直接移动地图绘制。路线和 NFC 配置保存在本机。
 
 ## 当前能力
 
 - 地图点绘、移动路线录制（含海拔）、本地路线管理与文件导入导出
 - 按速度模拟路线，支持回放海拔并设置随机误差，记住上次速度、循环次数和最近路线
 - NFC 工具未经测试，默认按不可用处理
-- 后端管理面板，可修改和删除用户上传的共享数据
 - 从「我的」打开 GitHub 项目仓库，查看源码、版本发布和问题反馈
 
 ## 操作说明
@@ -38,12 +37,11 @@
 
 ## 本地配置
 
-默认构建公开版。私用构建使用 `-PschoolRunBuild=private`，可在 Git 忽略的 `local.private.properties` 中填写自己的 AK 和后端配置。
+默认构建公开版。私用构建使用 `-PschoolRunBuild=private`，可在 Git 忽略的 `local.private.properties` 中填写自己的 AK。
 
 ```properties
 MAPS_API_KEY=
 MAPS_SAFE_CODE=SHA1;io.github.nbjoe.schoolrun
-SHARE_API_BASE_URL=
 ```
 
 当前 APK 包名：
@@ -56,12 +54,6 @@ io.github.nbjoe.schoolrun
 
 - [构建说明](./docs/build-guide.md)
 - [更新日志](./CHANGELOG.md)
-
-## 后端仓库
-
-本仓库保留 `backend/` 目录用于本地管理和 login-fsr 账号维护；后端也同步维护到独立仓库：
-
-- `git@gitee.com:daoges_x/campus-backend-running.git`
 
 ## 免责声明
 

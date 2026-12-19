@@ -10,12 +10,6 @@
             app:title="@string/setting_log_off"
             app:defaultValue="false"
             app:iconSpaceReserved="false"/>
-        <EditTextPreference
-            app:key="setting_pos_history"
-            app:title="@string/setting_pos_history"
-            app:defaultValue="@string/history_expiration"
-            app:summary="@string/history_expiration"
-            app:iconSpaceReserved="false"/>
     </PreferenceCategory>
 
     <PreferenceCategory

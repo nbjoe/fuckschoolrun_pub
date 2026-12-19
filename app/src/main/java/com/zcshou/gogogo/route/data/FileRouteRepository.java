@@ -113,8 +113,13 @@ public final class FileRouteRepository implements RouteRepository {
     public RouteDefinition importRoute(String displayName, InputStream inputStream) throws IOException {
         ensureDirectory();
         String content = readText(inputStream);
-        String safeName = sanitizeFileName(displayName == null || displayName.trim().isEmpty() ? "imported-route" : displayName);
+        String name = displayName == null ? "" : displayName.trim().replaceFirst("(?i)(?:\\.route)?\\.json$", "");
+        String safeName = sanitizeFileName(name.isEmpty() ? "imported-route" : name);
         File routeFile = new File(routeDirectory, safeName + ".route.json");
+        // 导入同名文件时保留原路线。
+        for (int suffix = 2; routeFile.exists(); suffix++) {
+            routeFile = new File(routeDirectory, safeName + "_" + suffix + ".route.json");
+        }
         RouteDefinition importedRoute;
         try {
             importedRoute = routeJsonCodec.decode(routeFile.getName(), displayName, content, routeFile);

@@ -29,13 +29,16 @@ import androidx.core.content.ContextCompat;
 import androidx.core.app.NotificationCompat;
 
 import com.elvishew.xlog.XLog;
-import com.acooldog.toolbox.MainActivity;
+import com.acooldog.toolbox.HomeActivity;
 import com.acooldog.toolbox.R;
 import com.acooldog.toolbox.config.SimulationPrefsStore;
 import com.acooldog.toolbox.location.MockLocationPermissionManager;
 import com.acooldog.toolbox.location.NmeaInjector;
 
 public class ServiceGo extends Service {
+    public static final String LAT_MSG_ID = "LAT_VALUE";
+    public static final String LNG_MSG_ID = "LNG_VALUE";
+    public static final String ALT_MSG_ID = "ALT_VALUE";
     public static final double DEFAULT_LAT = 36.667662;
     public static final double DEFAULT_LNG = 117.027707;
     public static final double DEFAULT_ALT = 55.0D;
@@ -109,9 +112,9 @@ public class ServiceGo extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null) {
-            mCurLng = intent.getDoubleExtra(MainActivity.LNG_MSG_ID, DEFAULT_LNG);
-            mCurLat = intent.getDoubleExtra(MainActivity.LAT_MSG_ID, DEFAULT_LAT);
-            mCurAlt = intent.getDoubleExtra(MainActivity.ALT_MSG_ID, DEFAULT_ALT);
+            mCurLng = intent.getDoubleExtra(LNG_MSG_ID, DEFAULT_LNG);
+            mCurLat = intent.getDoubleExtra(LAT_MSG_ID, DEFAULT_LAT);
+            mCurAlt = intent.getDoubleExtra(ALT_MSG_ID, DEFAULT_ALT);
         }
         reloadNmeaSimulationSettings();
         stopGpsKeepAlive();
@@ -127,9 +130,9 @@ public class ServiceGo extends Service {
             return;
         }
         Intent restartIntent = new Intent(getApplicationContext(), ServiceGo.class);
-        restartIntent.putExtra(MainActivity.LNG_MSG_ID, mCurLng);
-        restartIntent.putExtra(MainActivity.LAT_MSG_ID, mCurLat);
-        restartIntent.putExtra(MainActivity.ALT_MSG_ID, mCurAlt);
+        restartIntent.putExtra(LNG_MSG_ID, mCurLng);
+        restartIntent.putExtra(LAT_MSG_ID, mCurLat);
+        restartIntent.putExtra(ALT_MSG_ID, mCurAlt);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(restartIntent);
         } else {
@@ -192,7 +195,7 @@ public class ServiceGo extends Service {
             notificationManager.createNotificationChannel(channel);
         }
 
-        Intent clickIntent = new Intent(this, MainActivity.class);
+        Intent clickIntent = new Intent(this, HomeActivity.class);
         PendingIntent clickPI = PendingIntent.getActivity(this, 1, clickIntent, PendingIntent.FLAG_IMMUTABLE);
 
         Notification notification = new NotificationCompat.Builder(this, SERVICE_GO_NOTE_CHANNEL_ID)

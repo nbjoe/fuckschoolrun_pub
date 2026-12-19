@@ -2,6 +2,7 @@ package com.acooldog.toolbox.route.domain.model;
 
 import android.text.TextUtils;
 
+/** 仅用于读写旧版路线文件，保留旧隐私路线的只读与地图保护。 */
 public final class RouteShareInfo {
     public static final RouteShareInfo NONE = new RouteShareInfo("", false, false, false, 0L);
 
