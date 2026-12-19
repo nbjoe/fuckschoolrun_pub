@@ -6,7 +6,7 @@
 
 An independently maintained Android mock-location, route simulation and NFC utility project for Android 9 and later.
 
-## Location diagnostics (current source)
+## Location diagnostics (since v1.2)
 
 Open My → Settings → Location diagnostics or use the route simulation menu. Enable recording before reproducing a problem. Export a text report with timing statistics and the latest 100 events before switching diagnostics off or exiting the process. Reports omit coordinates, routes and API keys. Recording is off by default.
 

@@ -38,7 +38,7 @@ if (buildProfile != 'public' && buildProfile != 'private') {
     throw new GradleException('schoolRunBuild must be public or private')
 }
 def privateBuild = buildProfile == 'private'
-def releaseVersion = 'v1.1'
+def releaseVersion = 'v1.2'
 def mapsApiKey = privateBuild ? readLocalConfig('MAPS_API_KEY') : ''
 def mapsSafeCode = privateBuild ? readLocalConfig('MAPS_SAFE_CODE') : ''
 def repositoryUrl = privateBuild
@@ -75,7 +75,7 @@ android {
         applicationId "io.github.nbjoe.schoolrun"
         minSdkVersion 28
         targetSdkVersion 36
-        versionCode 4
+        versionCode 5
         versionName (privateBuild ? releaseVersion : releaseVersion + '_pub')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += ['zh', 'zh-rCN', 'en', 'en-rUS']
