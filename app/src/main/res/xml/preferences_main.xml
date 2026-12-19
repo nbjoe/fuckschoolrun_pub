@@ -5,16 +5,13 @@
         app:title="@string/setting_group_log"
         app:iconSpaceReserved="false">
 
+        <Preference app:key="location_diagnostics" app:title="定位诊断"
+            app:summary="查看运行状态、定位间隔和卫星数据，导出本地日志" app:iconSpaceReserved="false"/>
+
         <SwitchPreferenceCompat
             app:key="setting_log_off"
             app:title="@string/setting_log_off"
             app:defaultValue="false"
-            app:iconSpaceReserved="false"/>
-        <EditTextPreference
-            app:key="setting_pos_history"
-            app:title="@string/setting_pos_history"
-            app:defaultValue="@string/history_expiration"
-            app:summary="@string/history_expiration"
             app:iconSpaceReserved="false"/>
     </PreferenceCategory>
 

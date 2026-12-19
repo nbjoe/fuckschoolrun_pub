@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.location.Criteria;
@@ -14,9 +13,7 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
-import android.net.wifi.WifiManager;
 import android.os.Build;
-import android.os.CountDownTimer;
 import android.os.Process;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -40,11 +37,6 @@ public class GoUtils {
         }
         NetworkCapabilities actNw = connectivityManager.getNetworkCapabilities(nw);
         return actNw != null && (actNw.hasTransport(NetworkCapabilities.TRANSPORT_WIFI));
-    }
-
-    public static boolean isWifiEnabled(Context context) {
-        WifiManager wifiManager = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
-        return wifiManager.isWifiEnabled();
     }
 
     //MOBILE网络是否可用
@@ -182,26 +174,6 @@ public class GoUtils {
         return null;
     }
 
-    /**
-     * 获取App的名称
-     * @param context 上下文
-     * @return 名称
-     */
-    public static String getAppName(Context context) {
-        PackageManager pm = context.getPackageManager();
-        //获取包信息
-        try {
-            PackageInfo packageInfo = pm.getPackageInfo(context.getPackageName(), 0);
-            ApplicationInfo applicationInfo = packageInfo.applicationInfo;
-            int labelRes = applicationInfo.labelRes;
-            return context.getResources().getString(labelRes);
-        } catch (PackageManager.NameNotFoundException e) {
-            e.printStackTrace();
-        }
-
-        return null;
-    }
-
     public static  String timeStamp2Date(String seconds) {
         if (seconds == null || seconds.isEmpty() || seconds.equals("null")) {
             return "";
@@ -276,55 +248,9 @@ public class GoUtils {
                 .show();
     }
 
-    // 提醒开启位置模拟的弹框
-    public static  void showDisableWifiDialog(Context context) {
-        new AlertDialog.Builder(context)
-                .setTitle("警告")
-                .setMessage("开启 WIFI 后（即使没有连接热点）将导致定位闪回真实位置。建议关闭 WIFI，使用移动流量进行游戏！")
-                .setPositiveButton("去关闭",(dialog, which) -> {
-                    try {
-                        Intent intent = new Intent(Settings.ACTION_WIFI_SETTINGS);
-                        context.startActivity(intent);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                })
-                .setNegativeButton("忽略",(dialog, which) -> {
-                })
-                .show();
-    }
-
     public static  void DisplayToast(Context context, String str) {
         Toast toast = Toast.makeText(context, str, Toast.LENGTH_LONG);
         toast.setGravity(Gravity.TOP, 0, 100);
         toast.show();
-    }
-
-    /* 计数器类 */
-    public static class TimeCount extends CountDownTimer {
-        private TimeCountListener mListener;
-
-        public TimeCount(long millisInFuture, long countDownInterval) {
-            super(millisInFuture, countDownInterval);//参数依次为总时长,和计时的时间间隔
-        }
-
-        @Override
-        public void onFinish() {//计时完毕时触发
-            mListener.onFinish();
-        }
-
-        @Override
-        public void onTick(long millisUntilFinished) { //计时过程显示
-            mListener.onTick(millisUntilFinished);
-        }
-
-        public void setListener(TimeCountListener mListener) {
-            this.mListener = mListener;
-        }
-
-        public interface TimeCountListener {
-            void onTick(long millisUntilFinished);
-            void onFinish();
-        }
     }
 }

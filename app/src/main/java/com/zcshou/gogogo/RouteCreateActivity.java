@@ -1,5 +1,14 @@
 package com.acooldog.toolbox;
 
+import com.baidu.mapapi.search.core.PoiInfo;
+import com.baidu.mapapi.search.poi.OnGetPoiSearchResultListener;
+import com.baidu.mapapi.search.poi.PoiCitySearchOption;
+import com.baidu.mapapi.search.poi.PoiDetailResult;
+import com.baidu.mapapi.search.poi.PoiDetailSearchResult;
+import com.baidu.mapapi.search.poi.PoiIndoorResult;
+import com.baidu.mapapi.search.poi.PoiResult;
+import com.baidu.mapapi.search.poi.PoiSearch;
+
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -18,7 +27,6 @@ import android.text.TextUtils;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -41,10 +49,6 @@ import com.acooldog.toolbox.route.domain.model.RouteShareInfo;
 import com.acooldog.toolbox.route.domain.service.RouteEditUtils;
 import com.acooldog.toolbox.route.presentation.RouteCreateViewModel;
 import com.acooldog.toolbox.route.presentation.RouteModule;
-import com.acooldog.toolbox.config.InternalAuthStore;
-import com.acooldog.toolbox.share.domain.model.MapSearchResult;
-import com.acooldog.toolbox.share.domain.model.SharedRoutePayload;
-import com.acooldog.toolbox.share.presentation.ShareModule;
 import com.acooldog.toolbox.utils.GoUtils;
 import com.acooldog.toolbox.utils.MapUtils;
 import com.baidu.location.BDAbstractLocationListener;
@@ -69,8 +73,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public class RouteCreateActivity extends BaseActivity {
     public static final String EXTRA_EDIT_ROUTE_ID = "edit_route_id";
@@ -124,8 +126,7 @@ public class RouteCreateActivity extends BaseActivity {
         public void onStatusChanged(String provider, int status, Bundle extras) {
         }
     };
-    private ExecutorService ioExecutor;
-    private InternalAuthStore authStore;
+    private PoiSearch activeSearch;
     private String currentCity = "";
     private LinearLayout searchResultContainer;
     private ListView searchResultList;
@@ -133,7 +134,6 @@ public class RouteCreateActivity extends BaseActivity {
     private TextView selectedPointView;
     private Button clearButton;
     private Button saveButton;
-    private Button shareButton;
     private Button recordButton;
     private Button closeRouteButton;
     private Button drawToolButton;
@@ -156,7 +156,6 @@ public class RouteCreateActivity extends BaseActivity {
     private int selectedPointIndex = -1;
     private boolean toolboxCollapsed;
     private boolean closeRoutePromptVisible;
-    private boolean loginPromptVisible;
     private String editingRouteId;
     private String editingRouteName;
     private RouteShareInfo editingShareInfo = RouteShareInfo.NONE;
@@ -187,8 +186,6 @@ public class RouteCreateActivity extends BaseActivity {
         viewModel = new ViewModelProvider(this).get(RouteCreateViewModel.class);
         mapView = findViewById(R.id.map_create);
         baiduMap = mapView.getMap();
-        ioExecutor = Executors.newSingleThreadExecutor();
-        authStore = new InternalAuthStore(getApplicationContext());
         recordIntervalSeconds = getSharedPreferences(PREF_ROUTE_CREATE, MODE_PRIVATE)
                 .getInt(PREF_ROUTE_RECORD_INTERVAL_SECONDS, DEFAULT_RECORD_INTERVAL_SECONDS);
 
@@ -220,9 +217,7 @@ public class RouteCreateActivity extends BaseActivity {
         if (locationClient != null) {
             locationClient.stop();
         }
-        if (ioExecutor != null) {
-            ioExecutor.shutdownNow();
-        }
+        cancelSearch();
         recycleMarkerDescriptors();
         mapView.onDestroy();
         super.onDestroy();
@@ -320,7 +315,6 @@ public class RouteCreateActivity extends BaseActivity {
         selectedPointView = findViewById(R.id.route_create_selected_point);
         clearButton = findViewById(R.id.btn_create_clear);
         saveButton = findViewById(R.id.btn_create_save);
-        shareButton = findViewById(R.id.btn_create_share);
         recordButton = findViewById(R.id.btn_create_record);
         closeRouteButton = findViewById(R.id.btn_create_close_route);
         recordModeSwitch = findViewById(R.id.switch_create_record_mode);
@@ -357,7 +351,6 @@ public class RouteCreateActivity extends BaseActivity {
             updateCreateModeUi();
         });
         saveButton.setOnClickListener(v -> showSaveDialog());
-        shareButton.setOnClickListener(v -> showShareDialog());
         recordButton.setOnClickListener(v -> toggleRecording());
         closeRouteButton.setOnClickListener(v -> closeCurrentRoute());
         recordSettingsButton.setOnClickListener(v -> showRecordSettingsDialog());
@@ -423,11 +416,8 @@ public class RouteCreateActivity extends BaseActivity {
 
             @Override
             public boolean onQueryTextChange(String newText) {
-                if (TextUtils.isEmpty(newText)) {
-                    searchResultContainer.setVisibility(View.GONE);
-                    return true;
-                }
-                requestPoiSearch(newText);
+                cancelSearch();
+                searchResultContainer.setVisibility(View.GONE);
                 return true;
             }
         });
@@ -437,73 +427,73 @@ public class RouteCreateActivity extends BaseActivity {
         if (TextUtils.isEmpty(keyword)) {
             return;
         }
-        String token = authStore == null ? "" : authStore.getToken();
-        if (TextUtils.isEmpty(token)) {
-            searchResultContainer.setVisibility(View.GONE);
-            showSearchLoginPrompt();
-            return;
+        cancelSearch();
+        searchResultContainer.setVisibility(View.GONE);
+        try {
+            searchCity(keyword.trim());
+        } catch (RuntimeException | UnsatisfiedLinkError error) {
+            cancelSearch();
+            GoUtils.DisplayToast(this, getString(R.string.route_search_failed_local));
         }
-        ioExecutor.execute(() -> {
-            try {
-                List<MapSearchResult> results = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .searchMap(keyword, currentCity, token);
-                List<Map<String, Object>> data = getPoiResultList(results);
-                runOnUiThread(() -> {
-                    if (data.isEmpty()) {
-                        searchResultContainer.setVisibility(View.GONE);
-                        return;
-                    }
-                    SimpleAdapter adapter = new SimpleAdapter(
-                            RouteCreateActivity.this,
-                            data,
-                            R.layout.search_poi_item,
-                            new String[]{POI_NAME, POI_ADDRESS, POI_LONGITUDE, POI_LATITUDE},
-                            new int[]{R.id.poi_name, R.id.poi_address, R.id.poi_longitude, R.id.poi_latitude}
-                    );
-                    searchResultList.setAdapter(adapter);
-                    searchResultContainer.setVisibility(View.VISIBLE);
-                });
-            } catch (Exception exception) {
-                runOnUiThread(() -> {
-                    searchResultContainer.setVisibility(View.GONE);
-                    if (!TextUtils.isEmpty(exception.getMessage())) {
-                        GoUtils.DisplayToast(this, exception.getMessage());
-                    }
-                });
+    }
+
+    private void searchCity(String keyword) {
+        final PoiSearch search = PoiSearch.newInstance();
+        activeSearch = search;
+        search.setOnGetPoiSearchResultListener(new OnGetPoiSearchResultListener() {
+            @Override
+            public void onGetPoiResult(PoiResult result) {
+                if (activeSearch != search || isDestroyed() || isFinishing()) {
+                    return;
+                }
+                cancelSearch();
+                if (result == null || result.getAllPoi() == null || result.getAllPoi().isEmpty()) {
+                    GoUtils.DisplayToast(RouteCreateActivity.this, getString(R.string.route_search_failed_local));
+                    return;
+                }
+                List<Map<String, Object>> data = getPoiResultList(result.getAllPoi());
+                if (data.isEmpty()) {
+                    GoUtils.DisplayToast(RouteCreateActivity.this, getString(R.string.route_search_empty));
+                    return;
+                }
+                searchResultList.setAdapter(new SimpleAdapter(RouteCreateActivity.this, data,
+                        R.layout.search_poi_item,
+                        new String[]{POI_NAME, POI_ADDRESS, POI_LONGITUDE, POI_LATITUDE},
+                        new int[]{R.id.poi_name, R.id.poi_address, R.id.poi_longitude, R.id.poi_latitude}));
+                searchResultContainer.setVisibility(View.VISIBLE);
             }
+
+            @Override public void onGetPoiDetailResult(PoiDetailResult result) {}
+            @Override public void onGetPoiDetailResult(PoiDetailSearchResult result) {}
+            @Override public void onGetPoiIndoorResult(PoiIndoorResult result) {}
         });
-    }
-
-    private void showSearchLoginPrompt() {
-        if (loginPromptVisible || isFinishing() || isDestroyed()) {
-            return;
+        String city = TextUtils.isEmpty(currentCity) ? "全国" : currentCity;
+        if (!search.searchInCity(new PoiCitySearchOption().city(city).keyword(keyword))) {
+            cancelSearch();
+            GoUtils.DisplayToast(this, getString(R.string.route_search_failed_local));
         }
-        loginPromptVisible = true;
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.route_search_need_login_title)
-                .setMessage(R.string.route_search_need_login_backend)
-                .setNegativeButton(R.string.route_search_login_cancel, null)
-                .setPositiveButton(R.string.route_search_login_action, (dialog, which) -> {
-                    startActivity(new android.content.Intent(this, InternalLoginActivity.class));
-                })
-                .setOnDismissListener(dialog -> loginPromptVisible = false)
-                .show();
     }
 
-    @NonNull
-    private List<Map<String, Object>> getPoiResultList(List<MapSearchResult> results) {
+    private void cancelSearch() {
+        PoiSearch previous = activeSearch;
+        activeSearch = null;
+        if (previous != null) {
+            previous.destroy();
+        }
+    }
+
+    private List<Map<String, Object>> getPoiResultList(List<PoiInfo> results) {
         List<Map<String, Object>> data = new ArrayList<>();
-        for (MapSearchResult result : results) {
-            if (result == null) {
+        for (PoiInfo result : results) {
+            if (result == null || result.getLocation() == null) {
                 continue;
             }
 
             Map<String, Object> poiItem = new HashMap<>();
             poiItem.put(POI_NAME, result.getName());
             poiItem.put(POI_ADDRESS, result.getAddress());
-            poiItem.put(POI_LONGITUDE, String.valueOf(result.getLongitude()));
-            poiItem.put(POI_LATITUDE, String.valueOf(result.getLatitude()));
+            poiItem.put(POI_LONGITUDE, String.valueOf(result.getLocation().longitude));
+            poiItem.put(POI_LATITUDE, String.valueOf(result.getLocation().latitude));
             data.add(poiItem);
         }
         return data;
@@ -705,11 +695,7 @@ public class RouteCreateActivity extends BaseActivity {
                 .setTitle(R.string.route_record_stop_dialog_title)
                 .setMessage(R.string.route_record_stop_dialog_message)
                 .setPositiveButton(R.string.route_record_stop_save_option, (dialog, which) -> showSaveDialog())
-                .setNeutralButton(
-                        R.string.route_record_stop_share_option,
-                        (dialog, which) -> showShareDetailDialog(getCurrentRouteName(), new ArrayList<>(viewModel.getCurrentPoints()))
-                )
-                .setNegativeButton(R.string.route_share_cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
@@ -827,7 +813,7 @@ public class RouteCreateActivity extends BaseActivity {
                         GoUtils.DisplayToast(this, getString(R.string.route_record_setting_invalid));
                     }
                 })
-                .setNegativeButton(R.string.route_share_cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
@@ -879,7 +865,7 @@ public class RouteCreateActivity extends BaseActivity {
                         GoUtils.DisplayToast(this, getString(R.string.route_auto_add_invalid));
                     }
                 })
-                .setNegativeButton(R.string.route_share_cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
@@ -930,7 +916,7 @@ public class RouteCreateActivity extends BaseActivity {
                         GoUtils.DisplayToast(this, getString(R.string.route_auto_reduce_invalid, maxRemoveCount));
                     }
                 })
-                .setNegativeButton(R.string.route_share_cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
@@ -979,7 +965,7 @@ public class RouteCreateActivity extends BaseActivity {
                         GoUtils.DisplayToast(this, getString(R.string.route_smooth_corner_invalid));
                     }
                 })
-                .setNegativeButton(R.string.route_share_cancel, null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
@@ -1081,9 +1067,6 @@ public class RouteCreateActivity extends BaseActivity {
         }
         if (saveButton != null) {
             saveButton.setEnabled(!isRecording);
-        }
-        if (shareButton != null) {
-            shareButton.setEnabled(!isRecording);
         }
         if (closeRouteButton != null) {
             boolean showCloseRoute = !isRecording
@@ -1217,118 +1200,6 @@ public class RouteCreateActivity extends BaseActivity {
                 .show();
     }
 
-    private void showShareDialog() {
-        if (isRecording) {
-            return;
-        }
-        boolean hasCurrentPoints = viewModel.canSave();
-        List<RouteDefinition> localRoutes = getLocalRoutes();
-        boolean hasLocalRoutes = !localRoutes.isEmpty();
-        if (!hasCurrentPoints && !hasLocalRoutes) {
-            GoUtils.DisplayToast(this, getString(R.string.route_share_need_points));
-            return;
-        }
-
-        if (hasCurrentPoints && hasLocalRoutes) {
-            String[] options = {
-                    getString(R.string.route_share_current_option),
-                    getString(R.string.route_share_local_option)
-            };
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.route_share_dialog_title)
-                    .setItems(options, (dialog, which) -> {
-                        if (which == 0) {
-                            showShareDetailDialog(getCurrentRouteName(), new ArrayList<>(viewModel.getCurrentPoints()));
-                        } else {
-                            showLocalRouteSelector(localRoutes);
-                        }
-                    })
-                    .show();
-            return;
-        }
-
-        if (hasCurrentPoints) {
-            showShareDetailDialog(getCurrentRouteName(), new ArrayList<>(viewModel.getCurrentPoints()));
-            return;
-        }
-
-        showLocalRouteSelector(localRoutes);
-    }
-
-    private void showLocalRouteSelector(List<RouteDefinition> routes) {
-        CharSequence[] routeNames = new CharSequence[routes.size()];
-        for (int index = 0; index < routes.size(); index++) {
-            routeNames[index] = routes.get(index).getName();
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.route_share_select_local_title)
-                .setItems(routeNames, (dialog, which) -> {
-                    RouteDefinition selected = routes.get(which);
-                    showShareDetailDialog(selected.getName(), new ArrayList<>(selected.getPoints()));
-                })
-                .show();
-    }
-
-    private void showShareDetailDialog(String defaultName, List<RoutePoint> points) {
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_route_share, null);
-        EditText nameInput = dialogView.findViewById(R.id.route_share_name_input);
-        CheckBox privacyCheckBox = dialogView.findViewById(R.id.route_share_privacy_checkbox);
-        nameInput.setText(defaultName);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.route_share_dialog_title)
-                .setView(dialogView)
-                .setPositiveButton(R.string.route_share_confirm, null)
-                .setNegativeButton(R.string.route_share_cancel, null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String routeName = nameInput.getText() == null ? "" : nameInput.getText().toString().trim();
-            if (TextUtils.isEmpty(routeName)) {
-                GoUtils.DisplayToast(this, getString(R.string.route_share_name_empty));
-                return;
-            }
-            dialog.dismiss();
-            uploadSharedRoute(routeName, privacyCheckBox.isChecked(), points);
-        }));
-        dialog.show();
-    }
-
-    private void uploadSharedRoute(String routeName, boolean privacyMode, List<RoutePoint> points) {
-        if (!GoUtils.isNetworkAvailable(this)) {
-            GoUtils.DisplayToast(this, getString(R.string.app_error_network));
-            return;
-        }
-        GoUtils.DisplayToast(this, getString(R.string.route_share_uploading));
-        ioExecutor.execute(() -> {
-            try {
-                SharedRoutePayload payload = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .uploadRoute(routeName, privacyMode, points);
-                String localName = TextUtils.isEmpty(payload.getName()) ? routeName : payload.getName();
-                RouteDefinition routeDefinition;
-                if (TextUtils.isEmpty(editingRouteId)) {
-                    routeDefinition = viewModel.saveRoute(localName, points, payload.toShareInfo(false));
-                } else {
-                    routeDefinition = viewModel.updateRoute(editingRouteId, localName, points, payload.toShareInfo(false));
-                    editingRouteId = routeDefinition.getId();
-                }
-                editingRouteName = routeDefinition.getName();
-                editingShareInfo = routeDefinition.getShareInfo();
-                runOnUiThread(() -> {
-                    GoUtils.DisplayToast(
-                            this,
-                            getString(privacyMode ? R.string.route_share_success_private : R.string.route_share_success)
-                    );
-                    finish();
-                });
-            } catch (Exception exception) {
-                runOnUiThread(() -> GoUtils.DisplayToast(this, buildDetailedToast(R.string.route_share_failed, exception)));
-            }
-        });
-    }
-
-    @NonNull
     private List<RouteDefinition> getLocalRoutes() {
         try {
             return RouteModule.from(getApplicationContext()).getRoutesUseCase().execute();
@@ -1339,14 +1210,6 @@ public class RouteCreateActivity extends BaseActivity {
 
     private String getCurrentRouteName() {
         return TextUtils.isEmpty(editingRouteName) ? buildDefaultRouteName() : editingRouteName;
-    }
-
-    private String buildDetailedToast(int prefixResId, Exception exception) {
-        String detail = exception == null || exception.getMessage() == null ? "" : exception.getMessage().trim();
-        if (detail.isEmpty()) {
-            return getString(prefixResId);
-        }
-        return getString(prefixResId) + " " + detail;
     }
 
     private String buildDefaultRouteName() {

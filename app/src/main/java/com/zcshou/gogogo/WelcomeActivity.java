@@ -24,15 +24,10 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceManager;
 
-import com.acooldog.toolbox.share.domain.model.AppClientConfig;
-import com.acooldog.toolbox.share.presentation.ShareModule;
 import com.acooldog.toolbox.utils.GoUtils;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class WelcomeActivity extends AppCompatActivity {
     private static final String LEGAL_PREFS_NAME = "KEY_ACCEPT_AGREEMENT";
@@ -41,11 +36,9 @@ public class WelcomeActivity extends AppCompatActivity {
     private static final String KEY_ACCEPT_DISCLAIMER = "KEY_ACCEPT_DISCLAIMER";
     private static final int SDK_PERMISSION_REQUEST = 127;
     private static final long SPLASH_DURATION_MILLIS = 1000L;
-    private static final long REMOTE_NOTICE_TIMEOUT_MILLIS = 1500L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private SharedPreferences preferences;
-    private ExecutorService ioExecutor;
     private boolean agreementAccepted;
     private boolean disclaimerAccepted;
     private boolean startupFlowStarted;
@@ -61,7 +54,6 @@ public class WelcomeActivity extends AppCompatActivity {
         PreferenceManager.setDefaultValues(this, R.xml.preferences_main, false);
 
         preferences = getSharedPreferences(LEGAL_PREFS_NAME, MODE_PRIVATE);
-        ioExecutor = Executors.newSingleThreadExecutor();
         agreementAccepted = preferences.getBoolean(KEY_ACCEPT_AGREEMENT, false);
         disclaimerAccepted = preferences.getBoolean(
                 KEY_ACCEPT_DISCLAIMER,
@@ -79,9 +71,6 @@ public class WelcomeActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
-        if (ioExecutor != null) {
-            ioExecutor.shutdownNow();
-        }
         super.onDestroy();
     }
 
@@ -230,68 +219,14 @@ public class WelcomeActivity extends AppCompatActivity {
     }
 
     private void showEntryNoticeThenContinue() {
-        resolveEntryNoticeContent(content -> {
-            if (isFinishing() || isDestroyed()) {
-                return;
-            }
-            showEntryNoticeDialog(content);
-        });
-    }
-
-    private void resolveEntryNoticeContent(@NonNull EntryNoticeCallback callback) {
-        EntryNoticeContent fallback = EntryNoticeContent.local(this);
-        if (!GoUtils.isNetworkAvailable(this)) {
-            callback.onReady(fallback);
-            return;
-        }
-
-        AtomicBoolean delivered = new AtomicBoolean(false);
-        Runnable fallbackRunnable = () -> {
-            if (delivered.compareAndSet(false, true)) {
-                callback.onReady(fallback);
-            }
-        };
-        mainHandler.postDelayed(fallbackRunnable, REMOTE_NOTICE_TIMEOUT_MILLIS);
-
-        ioExecutor.execute(() -> {
-            EntryNoticeContent resolved = fallback;
-            try {
-                AppClientConfig config = ShareModule.from(getApplicationContext())
-                        .shareApiClient()
-                        .getAppClientConfig();
-                resolved = EntryNoticeContent.fromRemote(config, fallback);
-            } catch (Exception ignored) {
-                resolved = fallback;
-            }
-            EntryNoticeContent finalResolved = resolved;
-            runOnUiThread(() -> {
-                if (delivered.compareAndSet(false, true)) {
-                    mainHandler.removeCallbacks(fallbackRunnable);
-                    callback.onReady(finalResolved);
-                }
-            });
-        });
-    }
-
-    private void showEntryNoticeDialog(@NonNull EntryNoticeContent content) {
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(content.title)
-                .setMessage(content.message)
+                .setTitle(R.string.app_entry_notice_title)
+                .setMessage(getText(R.string.app_entry_notice_message))
                 .setCancelable(false)
-                .setPositiveButton(
-                        content.forceShutdown ? R.string.app_exit : R.string.app_entry_notice_known,
-                        (noticeDialog, which) -> {
-                            noticeDialog.dismiss();
-                            if (content.forceShutdown) {
-                                finish();
-                            } else {
-                                ensurePermissionsThenEnterHome();
-                            }
-                        }
-                )
+                .setPositiveButton(R.string.app_entry_notice_known, (dialogInterface, which) -> ensurePermissionsThenEnterHome())
                 .show();
         TextView messageView = dialog.findViewById(android.R.id.message);
-        if (!content.forceShutdown && messageView != null) {
+        if (messageView != null) {
             messageView.setMovementMethod(LinkMovementMethod.getInstance());
         }
     }
@@ -310,13 +245,9 @@ public class WelcomeActivity extends AppCompatActivity {
         List<String> missing = new ArrayList<>();
         collectMissingPermission(missing, Manifest.permission.ACCESS_FINE_LOCATION);
         collectMissingPermission(missing, Manifest.permission.ACCESS_COARSE_LOCATION);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            collectMissingPermission(missing, Manifest.permission.READ_EXTERNAL_STORAGE);
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             collectMissingPermission(missing, Manifest.permission.POST_NOTIFICATIONS);
         }
-        collectMissingPermission(missing, Manifest.permission.READ_PHONE_STATE);
         return missing;
     }
 
@@ -343,46 +274,4 @@ public class WelcomeActivity extends AppCompatActivity {
         finish();
     }
 
-    private interface EntryNoticeCallback {
-        void onReady(@NonNull EntryNoticeContent content);
-    }
-
-    private static final class EntryNoticeContent {
-        private final String title;
-        private final CharSequence message;
-        private final boolean forceShutdown;
-
-        private EntryNoticeContent(String title, CharSequence message, boolean forceShutdown) {
-            this.title = title;
-            this.message = message;
-            this.forceShutdown = forceShutdown;
-        }
-
-        @NonNull
-        private static EntryNoticeContent local(@NonNull WelcomeActivity activity) {
-            return new EntryNoticeContent(
-                    activity.getString(R.string.app_entry_notice_title),
-                    activity.getText(R.string.app_entry_notice_message),
-                    false
-            );
-        }
-
-        @NonNull
-        private static EntryNoticeContent fromRemote(@NonNull AppClientConfig remote, @NonNull EntryNoticeContent fallback) {
-            boolean forceShutdown = remote.isForceShutdown();
-            CharSequence message = forceShutdown
-                    ? firstNonEmpty(remote.getForceShutdownMessage(), "当前版本暂不可用，请等待管理员通知。")
-                    : fallback.message;
-            return new EntryNoticeContent(
-                    firstNonEmpty(remote.getNoticeTitle(), fallback.title),
-                    message,
-                    forceShutdown
-            );
-        }
-
-        @NonNull
-        private static String firstNonEmpty(String preferred, String fallback) {
-            return preferred == null || preferred.trim().isEmpty() ? fallback : preferred.trim();
-        }
-    }
 }

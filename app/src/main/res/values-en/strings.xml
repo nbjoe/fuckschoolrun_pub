@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="route_algorithm_lab_title">Algorithm Validation Lab</string>
-    <string name="route_algorithm_lab_summary">Step algorithm simulator, GPS trajectory generator, sensor consistency validation, and test data management. DEBUG internal builds only. Generated data is not injected into the system.</string>
-    <string name="route_algorithm_lab_button">Open Algorithm Validation Lab</string>
-    <string name="route_algorithm_lab_disabled">Algorithm validation module is not enabled in this build.</string>
     <string name="home_project_repository_title">GitHub repository</string>
     <string name="home_project_repository_summary">View the source code, releases, and issues.</string>
     <string name="home_dev_title">Developer options</string>

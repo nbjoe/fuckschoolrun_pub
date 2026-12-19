@@ -34,9 +34,9 @@ app\build\outputs\apk\debug\SchoolRun_v1.1_pub_arm64-v8a_public_debug.apk
 app\build\outputs\apk\release\SchoolRun_v1.1_pub_arm64-v8a_public_release.apk
 ```
 
-公开版是默认构建，APK 中的百度地图 AK 和共享后端地址为空。用户通过「我的 → AK设置」配置自己的 AK。
+公开版是默认构建，APK 中的百度地图 AK 为空。用户通过「我的 → AK设置」配置自己的 AK。
 
-私用版读取本机 `local.private.properties` 中的 AK 和后端地址，输出文件名包含 `_private_release`：
+私用版读取本机 `local.private.properties` 中的 AK，输出文件名包含 `_private_release`：
 
 ```powershell
 .\gradlew.bat -PschoolRunBuild=private :app:assembleRelease

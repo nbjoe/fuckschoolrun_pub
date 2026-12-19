@@ -17,22 +17,13 @@ public class NmeaGeneratorTest {
     }
 
     @Test
-    public void generateStandardSentences_returnsValidRmcAndGga() {
-        String nmea = NmeaGenerator.generateStandardSentences(
-                36.667662d,
-                117.027707d,
-                55.4d,
-                1.2d,
-                90d,
-                1714262400000L,
-                7
-        );
-        String[] sentences = nmea.split("\\n");
-
-        assertEquals(2, sentences.length);
-        assertTrue(sentences[0].startsWith("$GPRMC,000000,A,3640.0597,N,11701.6624,E,2.3,90.0,280424"));
-        assertTrue(sentences[1].startsWith("$GPGGA,000000,3640.0597,N,11701.6624,E,1,07,0.9,55.4,M"));
-        assertTrue(NmeaUtils.hasValidChecksum(sentences[0]));
-        assertTrue(NmeaUtils.hasValidChecksum(sentences[1]));
+    public void currentGenerator_formatsSouthernAndWesternHemispheres() {
+        CompleteNmeaGenerator generator = new CompleteNmeaGenerator();
+        String rmc = generator.generateGprmc(-36.667662, -117.027707, 1.2f, 90f, 1714262400000L);
+        String gga = generator.generateGpgga(-36.667662, -117.027707, 55.4, 1714262400000L, 7, 0.9f);
+        assertTrue(rmc, rmc.startsWith("$GPRMC,000000.00,A,3640.0597,S,11701.6624,W,2.3,90.0,280424"));
+        assertTrue(gga, gga.startsWith("$GPGGA,000000.00,3640.0597,S,11701.6624,W,1,07,0.9,55.4,M"));
+        assertTrue(NmeaUtils.hasValidChecksum(rmc));
+        assertTrue(NmeaUtils.hasValidChecksum(gga));
     }
 }

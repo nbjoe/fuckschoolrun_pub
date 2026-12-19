@@ -6,6 +6,12 @@
 
 An independently maintained Android mock-location, route simulation and NFC utility project for Android 9 and later.
 
+## Location diagnostics (current source)
+
+Open My → Settings → Location diagnostics or use the route simulation menu. Enable recording before reproducing a problem. Export a text report with timing statistics and the latest 100 events before switching diagnostics off or exiting the process. Reports omit coordinates, routes and API keys. Recording is off by default.
+
+A long interval exceeds both one second and three times the configured interval. A successful GPS write only confirms that the system call succeeded. Missing satellite callbacks alone cannot establish weak reception.
+
 ## Install the public build and set up maps
 
 Download the public APK from [GitHub Releases](https://github.com/nbjoe/fuckschoolrun_pub/releases).
@@ -16,24 +22,22 @@ Download the public APK from [GitHub Releases](https://github.com/nbjoe/fuckscho
 2. Create an **Android SDK** AK in the Baidu Maps console. Register the copied values as the release SHA‑1 and package name, and enable the Android Map and Location SDKs. [Baidu setup guide](https://lbsyun.baidu.com/docs/guide?title=android-guide%2Fcreate-project%2Fak)
 3. Save the AK in **AK settings**, force-stop the app, and reopen it.
 
-Place search and online sharing require a separately configured backend.
+Place search uses Baidu POI search. Enable it for your Android AK and submit the query with the search key. Routes and NFC presets are local.
 
 ## Features
 
 - Map drawing, movement recording with elevation, and local route import and export
 - Speed-based route playback with elevation and configurable elevation error; remembers speed, loop count and recent route
 - NFC tools are untested. Treat them as unavailable.
-- Backend admin panel for shared content management
 - An entry in the My tab to open the GitHub repository for source code, releases, and issues
 
 ## Local Configuration
 
-Builds use the public profile by default. Select `-PschoolRunBuild=private` for a personal build with your own AK or backend in the Git-ignored `local.private.properties` file.
+Builds use the public profile by default. Select `-PschoolRunBuild=private` for a personal build with your own AK in the Git-ignored `local.private.properties` file.
 
 ```properties
 MAPS_API_KEY=
 MAPS_SAFE_CODE=SHA1;io.github.nbjoe.schoolrun
-SHARE_API_BASE_URL=
 ```
 
 Current package name:

@@ -2,9 +2,8 @@
     <string name="home_operation_title">使用说明</string>
     <string name="home_tab_start">开始</string>
     <string name="home_tab_mine">我的</string>
-    <string name="route_search_hint">搜索地点后移动到目标位置，再点击地图绘制路线</string>
+    <string name="route_search_hint">输入地点后按搜索键，再选择结果定位到地图</string>
     <string name="route_search_placeholder">输入地点名称</string>
-    <string name="route_search_use_result">已定位到搜索结果，可继续在地图上绘制路线</string>
     <string name="route_search_empty">没有搜索到地点结果</string>
     <string name="route_record_mode_switch">录制移动路线</string>
     <string name="route_record_start_button">开始录制</string>
@@ -14,7 +13,7 @@
     <string name="route_record_hint_with_altitude">录制中，已记录 %1$d 个点 · 海拔 %2$.1f 米</string>
     <string name="route_record_started">已开始录制移动路线</string>
     <string name="route_record_waiting_location">已开始录制，正在等待定位结果…</string>
-    <string name="route_record_need_points">至少记录两个定位点后才能保存或共享。</string>
+    <string name="route_record_need_points">至少记录两个定位点后才能保存。</string>
     <string name="route_record_setting_title">录制设置</string>
     <string name="route_record_setting_message">设置录制时每隔多少秒获取一次当前位置并记为路线点。</string>
     <string name="route_record_setting_confirm">保存设置</string>
@@ -22,9 +21,8 @@
     <string name="route_record_setting_saved">录制间隔已设置为每 %1$d 秒一个点。</string>
     <string name="route_record_setting_stop_first">请先停止录制，再修改录制间隔。</string>
     <string name="route_record_stop_dialog_title">录制已停止</string>
-    <string name="route_record_stop_dialog_message">你可以直接保存到本地，或者上传到服务器并同时保存到本地。</string>
+    <string name="route_record_stop_dialog_message">要将录制的路线保存到本机吗？</string>
     <string name="route_record_stop_save_option">保存到本地</string>
-    <string name="route_record_stop_share_option">共享到服务器并保存</string>
     <string name="route_record_exit_while_recording">请先停止录制，再返回上一页。</string>
     <string name="route_tool_draw">绘制</string>
     <string name="route_tool_edit">编辑</string>
@@ -35,15 +33,11 @@
     <string name="route_edit_title">编辑路线</string>
     <string name="route_edit_loaded">已载入本地路线，可继续绘制或编辑顶点。</string>
     <string name="route_edit_missing">未找到要编辑的本地路线。</string>
-    <string name="route_edit_mode_hint">编辑模式下点击顶点，可保留或删除该点。</string>
     <string name="route_draw_mode_hint">绘制模式下点击地图会沿用现有路线继续连线。</string>
     <string name="route_close_hint">点击起点后，可闭合路线把终点连回起点。</string>
     <string name="route_closed_success">路线已闭合，终点已连接回起点。</string>
     <string name="route_selected_point_format">已选中第 %1$d 个顶点</string>
     <string name="route_selected_point_deleted">已删除选中顶点，路线已自动重连。</string>
-    <string name="route_share_current_option">分享当前绘制路线</string>
-    <string name="route_share_local_option">选择本地已有路线</string>
-    <string name="route_share_select_local_title">选择本地路线</string>
     <string name="app_entry_notice_title">使用说明</string>
     <string name="app_entry_notice_message">本软件为完全免费开源软件，基于影梭打造，仅供学习交流，禁止盈利。\n\n此为基于<a href="https://github.com/Acooldog/fuckschoolrun">Acooldog/fuckschoolrun</a> 项目的二次开发软件，由nbjoe独立维护</string>
     <string name="app_entry_notice_known">我知道了</string>
@@ -60,21 +54,15 @@
     <string name="legal_document_close">我知道了</string>
     <string name="home_route_library">查看已有路线</string>
     <string name="home_route_library_summary">查看、搜索和编辑本地路线。</string>
-    <string name="route_tab_local">本地路线</string>
-    <string name="route_tab_shared">共享路线</string>
     <string name="route_empty_local">暂无本地路线\n点击右下角按钮可以导入，或去绘制页面新建路线。</string>
-    <string name="route_empty_shared">暂无共享路线\n切到共享分区后会自动拉取可下载路线。</string>
     <string name="route_import_button">导入路线</string>
     <string name="searchable_picker_hint">输入名称或首字母筛查</string>
-    <string name="searchable_picker_empty">没有匹配结果</string>
     <string name="route_item_run">开始模拟</string>
     <string name="route_item_edit">编辑路线</string>
     <string name="route_item_export">导出路线</string>
     <string name="route_item_delete">删除路线</string>
     <string name="route_item_download">下载保存</string>
     <string name="route_item_download_run">下载并模拟</string>
-    <string name="route_item_privacy_locked">隐私不可下</string>
-    <string name="route_item_simulate_privacy">直接模拟</string>
     <string name="route_item_read_only">隐私只读</string>
     <string name="route_simulation_invalid">模拟参数无效，请检查速度、循环次数和变化参数。</string>
     <string name="route_simulation_start_failed">启动路线模拟失败：</string>
@@ -82,13 +70,7 @@
     <string name="route_delete_message">确定要删除这条本地路线吗？</string>
     <string name="route_delete_success">路线已删除</string>
     <string name="route_delete_failed">删除路线失败</string>
-    <string name="route_privacy_download_blocked">隐私共享路线不提供本地下载，只能直接模拟。</string>
-    <string name="route_privacy_simulation_loaded">隐私共享路线已载入模拟，不会保存到本地。</string>
     <string name="route_nfc_entry_button">模拟 NFC 进校园跑</string>
-    <string name="route_nfc_setup_title">先配置 NFC 进入参数</string>
-    <string name="route_nfc_setup_message">当前还没有可用的 NFC 配置，请先选择共享配置，或手动输入一次。</string>
-    <string name="route_nfc_download_option">下载共享配置</string>
-    <string name="route_nfc_manual_option">手动输入配置</string>
     <string name="route_nfc_manual_title">手动输入 NFC 配置</string>
     <string name="route_nfc_manual_confirm">保存并准备</string>
     <string name="route_nfc_pending_dispatch">NFC 已准备完成，开始模拟或真实联动后会自动触发。</string>
@@ -112,10 +94,7 @@
     <string name="route_live_edit_hint_disabled">实时路线编辑已关闭。</string>
     <string name="route_live_edit_hint_need_route">请先选择路线，再开启实时编辑。</string>
     <string name="route_live_edit_hint_tap_route">请点击路线，进入顶点编辑视图。</string>
-    <string name="route_live_edit_hint_pick_vertex">请点击要移动的顶点。</string>
-    <string name="route_live_edit_hint_move_vertex">已选中第 %1$d 个顶点，请点击地图上的新位置。</string>
     <string name="route_live_edit_not_supported">当前路线不支持实时编辑，请先使用本地可见路线。</string>
-    <string name="route_live_edit_persist_failed">保存实时编辑后的路线失败：</string>
     <string name="route_tool_auto_add">自动加点</string>
     <string name="route_tool_auto_reduce">自动减点</string>
     <string name="route_tool_smooth_corner">防直角</string>
@@ -142,8 +121,6 @@
     <string name="route_smooth_corner_need_points">至少需要三个点才能执行防直角。</string>
     <string name="route_smooth_corner_success">已完成近直角圆角优化。</string>
     <string name="route_smooth_corner_no_match">当前路线中没有检测到需要优化的近直角。</string>
-    <string name="route_edit_mode_move_hint">编辑模式下可点击顶点后再点地图移动，也可长按顶点直接拖拽调整。</string>
-    <string name="route_edit_selected_hint">已选中第 %1$d 个顶点，可点击地图或长按拖拽移动。</string>
     <string name="route_tool_undo">撤销</string>
     <string name="route_tool_redo">重做</string>
     <string name="route_edit_mode_click_hint">编辑模式下可点击顶点后再点地图移动；点击路线中无顶点的位置会新增顶点。</string>
@@ -166,4 +143,5 @@
     <string name="route_nmea_update_interval_value">%1$dms</string>
     <string name="route_network_simulation_label">网络定位辅助信号</string>
     <string name="route_settings_letter_nmea">N</string>
+    <string name="route_search_failed_local">未获取到地点。请检查关键词、网络和百度 AK 的地点检索权限。</string>
 </resources>

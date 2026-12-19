@@ -19,16 +19,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" />
-    <uses-permission
-        android:name="android.permission.QUERY_ALL_PACKAGES"
-        tools:ignore="QueryAllPackagesPermission" />
-
-    <uses-permission android:name="android.permission.REPLACE_EXISTING_PACKAGE"/>
 
     <!-- 允许程序打开网络套接字 -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -101,11 +91,7 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".MainActivity"
-            android:launchMode="singleInstance"
-            android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" />
+        <activity android:name=".DiagnosticsActivity" android:label="定位诊断" android:exported="false" />
 
         <activity
             android:name=".HomeActivity"
@@ -124,27 +110,6 @@
             android:name=".NfcToolsActivity"
             android:label="@string/nfc_tools_title"
             android:parentActivityName=".HomeActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" />
-
-        <activity
-            android:name=".InternalLoginActivity"
-            android:label="@string/internal_login_title"
-            android:parentActivityName=".HomeActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" />
-
-        <activity
-            android:name=".EmailRegisterActivity"
-            android:label="@string/email_register_title"
-            android:parentActivityName=".InternalLoginActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" />
-
-        <activity
-            android:name=".FsrBindingActivity"
-            android:label="@string/fsr_binding_title"
-            android:parentActivityName=".EmailRegisterActivity"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar" />
 
@@ -173,11 +138,6 @@
         <activity
             android:name=".SettingsActivity"
             android:label="@string/app_settings"
-            android:exported="false" />
-
-        <activity
-            android:name=".HistoryActivity"
-            android:label="@string/app_history"
             android:exported="false" />
 
     </application>

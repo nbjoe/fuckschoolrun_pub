@@ -1,0 +1,13 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat app:key="collect" app:title="记录定位诊断" app:persistent="false"
+        app:summary="仅在本次进程中记录。关闭即清空，不记录坐标、路线或 AK。"
+        app:iconSpaceReserved="false"/>
+    <Preference app:key="history" app:title="查看事件与异常" app:iconSpaceReserved="false"/>
+    <Preference app:key="save" app:title="导出诊断日志" app:summary="保存当前状态、统计和最近 100 条事件到 TXT 文件" app:iconSpaceReserved="false"/>
+    <Preference app:key="status" app:title="运行状态" app:selectable="false" app:iconSpaceReserved="false"/>
+    <Preference app:key="stats" app:title="线程统计" app:selectable="false" app:iconSpaceReserved="false"/>
+    <Preference app:key="gnss" app:title="系统卫星状态" app:selectable="false" app:iconSpaceReserved="false"/>
+    <Preference app:key="clear" app:title="清空记录并重新计时" app:iconSpaceReserved="false"/>
+    <Preference app:title="如何判断" app:selectable="false" app:iconSpaceReserved="false"
+        app:summary="工作间隔超过 1 秒且超过设定间隔的 3 倍时记为长间隔。写入成功不能说明其他应用已收到定位。卫星状态来自系统回调，暂无数据也可能是设备不支持或未进行卫星定位。"/>
+</PreferenceScreen>
