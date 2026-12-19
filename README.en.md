@@ -6,6 +6,12 @@
 
 An independently maintained Android mock-location, route simulation and NFC utility project for Android 9 and later.
 
+## Location diagnostics (current source)
+
+Open My → Settings → Location diagnostics or use the route simulation menu. Enable recording before reproducing a problem. Export a text report with timing statistics and the latest 100 events before switching diagnostics off or exiting the process. Reports omit coordinates, routes and API keys. Recording is off by default.
+
+A long interval exceeds both one second and three times the configured interval. A successful GPS write only confirms that the system call succeeded. Missing satellite callbacks alone cannot establish weak reception.
+
 ## Install the public build and set up maps
 
 Download the public APK from [GitHub Releases](https://github.com/nbjoe/fuckschoolrun_pub/releases).

@@ -91,6 +91,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".DiagnosticsActivity" android:label="定位诊断" android:exported="false" />
+
         <activity
             android:name=".HomeActivity"
             android:launchMode="singleTop"

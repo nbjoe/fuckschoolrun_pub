@@ -62,6 +62,10 @@ public class FragmentSettings extends PreferenceFragmentCompat {
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         addPreferencesFromResource(R.xml.preferences_main);
+        findPreference("location_diagnostics").setOnPreferenceClickListener(p -> {
+            startActivity(new Intent(requireContext(), DiagnosticsActivity.class));
+            return true;
+        });
 
         String verName = GoUtils.getVersionName(FragmentSettings.this.getContext());
         Preference pfVersion = findPreference("setting_version");

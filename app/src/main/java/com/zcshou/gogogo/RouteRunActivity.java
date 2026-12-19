@@ -404,6 +404,15 @@ public class RouteRunActivity extends BaseActivity {
     }
 
     @Override
+    public boolean onCreateOptionsMenu(android.view.Menu menu) {
+        menu.add("定位诊断").setOnMenuItemClickListener(item -> {
+            startActivity(new Intent(this, DiagnosticsActivity.class));
+            return true;
+        });
+        return true;
+    }
+
+    @Override
     public boolean onSupportNavigateUp() {
         finish();
         return true;

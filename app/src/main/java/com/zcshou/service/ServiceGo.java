@@ -1,5 +1,6 @@
 package com.acooldog.toolbox.service;
 
+import com.acooldog.toolbox.diagnostics.LocationDiagnostics;
 import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.app.Notification;
@@ -59,6 +60,7 @@ public class ServiceGo extends Service {
     private double mCurAlt = DEFAULT_ALT;
     private float mCurBea = DEFAULT_BEA;
     private double mSpeed = 1.2;
+    private final LocationDiagnostics diagnostics = LocationDiagnostics.INSTANCE;
     private boolean isStop = false;
     private int satelliteCount = SimulationPrefsStore.DEFAULT_NMEA_SATELLITE_COUNT;
     private int signalQuality = SimulationPrefsStore.DEFAULT_NMEA_SIGNAL_QUALITY;
@@ -88,6 +90,7 @@ public class ServiceGo extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        diagnostics.service(true);
 
         mLocManager = (LocationManager) this.getSystemService(Context.LOCATION_SERVICE);
         simulationPrefsStore = new SimulationPrefsStore(getApplicationContext());
@@ -157,6 +160,7 @@ public class ServiceGo extends Service {
 
         stopForeground(STOP_FOREGROUND_REMOVE);
         releaseWakeLock();
+        diagnostics.service(false);
         super.onDestroy();
     }
 
@@ -170,6 +174,7 @@ public class ServiceGo extends Service {
             mWakeLock.setReferenceCounted(false);
             mWakeLock.acquire();
         } catch (Exception exception) {
+            diagnostics.error("获取唤醒锁失败");
             XLog.e("SERVICEGO: ERROR - initWakeLock");
         }
     }
@@ -180,6 +185,7 @@ public class ServiceGo extends Service {
                 mWakeLock.release();
             }
         } catch (Exception exception) {
+            diagnostics.error("释放唤醒锁失败");
             XLog.e("SERVICEGO: ERROR - releaseWakeLock");
         }
     }
@@ -207,6 +213,7 @@ public class ServiceGo extends Service {
                 .build();
 
         startForeground(SERVICE_GO_NOTE_ID, notification);
+        diagnostics.foreground(mWakeLock);
     }
 
     private void initGoLocation() {
@@ -219,6 +226,7 @@ public class ServiceGo extends Service {
                     return;
                 }
                 reloadNmeaSimulationSettings();
+                diagnostics.tick(updateIntervalMillis);
                 injectEnhancedLocation(new LocationPoint(mCurLng, mCurLat, mCurAlt, (float) mSpeed, mCurBea));
                 sendEmptyMessageDelayed(HANDLER_MSG_ID, updateIntervalMillis);
             }
@@ -245,6 +253,7 @@ public class ServiceGo extends Service {
                 XLog.d("SERVICEGO: gps keepalive registered");
             }
         } catch (Exception exception) {
+            diagnostics.error("注册 GPS 监听失败");
             XLog.e("SERVICEGO: ERROR - register gps keepalive");
         }
         try {
@@ -260,6 +269,7 @@ public class ServiceGo extends Service {
                 XLog.d("SERVICEGO: network keepalive registered");
             }
         } catch (Exception exception) {
+            diagnostics.error("注册网络定位监听失败");
             XLog.e("SERVICEGO: ERROR - register network keepalive");
         }
     }
@@ -274,6 +284,7 @@ public class ServiceGo extends Service {
                 gpsKeepaliveRegistered = false;
             }
         } catch (Exception exception) {
+            diagnostics.error("移除 GPS 监听失败");
             XLog.e("SERVICEGO: ERROR - remove gps keepalive");
         }
         try {
@@ -282,6 +293,7 @@ public class ServiceGo extends Service {
                 networkKeepaliveRegistered = false;
             }
         } catch (Exception exception) {
+            diagnostics.error("移除网络定位监听失败");
             XLog.e("SERVICEGO: ERROR - remove network keepalive");
         }
     }
@@ -309,6 +321,7 @@ public class ServiceGo extends Service {
                 mLocManager.removeTestProvider(LocationManager.GPS_PROVIDER);
             }
         } catch (Exception exception) {
+            diagnostics.error("移除 GPS 提供器失败");
             XLog.e("SERVICEGO: ERROR - removeTestProviderGPS");
         }
     }
@@ -347,6 +360,7 @@ public class ServiceGo extends Service {
                 mLocManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true);
             }
         } catch (Exception exception) {
+            diagnostics.error("添加 GPS 提供器失败");
             XLog.e("SERVICEGO: ERROR - addTestProviderGPS");
         }
     }
@@ -356,6 +370,7 @@ public class ServiceGo extends Service {
             return;
         }
         if (permissionManager != null && !permissionManager.isMockLocationEnabled(this)) {
+            diagnostics.error("未授权模拟位置");
             XLog.e("SERVICEGO: mock location permission is not enabled, skip location injection");
             return;
         }
@@ -380,9 +395,12 @@ public class ServiceGo extends Service {
             loc.setExtras(bundle);
             NmeaInjector.attachGeneratedNmea(loc, satelliteCount, signalQuality, hdop);
             mLocManager.setTestProviderLocation(LocationManager.GPS_PROVIDER, loc);
+            diagnostics.written();
         } catch (SecurityException exception) {
+            diagnostics.error("GPS 写入权限不足");
             XLog.e("SERVICEGO: ERROR - injectGPSLocation, mock location permission denied");
         } catch (Exception exception) {
+            diagnostics.error("GPS 写入失败");
             XLog.e("SERVICEGO: ERROR - injectGPSLocation");
         }
     }
@@ -394,6 +412,7 @@ public class ServiceGo extends Service {
                 mLocManager.removeTestProvider(LocationManager.NETWORK_PROVIDER);
             }
         } catch (Exception exception) {
+            diagnostics.error("移除网络定位提供器失败");
             XLog.e("SERVICEGO: ERROR - removeTestProviderNetwork");
         }
     }
@@ -432,6 +451,7 @@ public class ServiceGo extends Service {
                 mLocManager.setTestProviderEnabled(LocationManager.NETWORK_PROVIDER, true);
             }
         } catch (SecurityException exception) {
+            diagnostics.error("添加网络定位提供器失败");
             XLog.e("SERVICEGO: ERROR - addTestProviderNetwork");
         }
     }
@@ -444,8 +464,10 @@ public class ServiceGo extends Service {
             loc.setExtras(bundle);
             mLocManager.setTestProviderLocation(LocationManager.NETWORK_PROVIDER, loc);
         } catch (SecurityException exception) {
+            diagnostics.error("网络定位写入权限不足");
             XLog.e("SERVICEGO: ERROR - injectNetworkLocation, mock location permission denied");
         } catch (Exception exception) {
+            diagnostics.error("网络定位写入失败");
             XLog.e("SERVICEGO: ERROR - injectNetworkLocation");
         }
     }
