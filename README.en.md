@@ -1,3 +1,10 @@
+> [!WARNING]
+> **Updates are paused. I do not recommend using this app at this time.**
+>
+> When I used this app for a campus run, 运动世界 detected it and invalidated the distance I ran.
+>
+> Until I find a solution, I advise against using this app for campus runs.
+
 # SchoolRun
 
 [![GitHub stars](https://img.shields.io/github/stars/nbjoe/fuckschoolrun_pub?style=for-the-badge&logo=github)](https://github.com/nbjoe/fuckschoolrun_pub/stargazers)
